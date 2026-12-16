@@ -1,0 +1,87 @@
+<?php
+// Charge la connexion MySQL et initialise les outils de routage public.
+require(__DIR__. '/caissepro/db/config.php');
+// Charge la logique de connexion avant l'affichage du formulaire.
+require(__DIR__ . '/caissepro/auth/connexion.php');
+
+// Génère un jeton unique utilisé pour protéger la soumission du formulaire de connexion.
+if (empty($_SESSION['login_csrf_token'])) {
+    $_SESSION['login_csrf_token'] = bin2hex(random_bytes(32));
+}
+// Encapsule l'échappement HTML afin d'afficher les données dynamiques sans injection de balises.
+function e($valeur): string
+{
+    return htmlspecialchars((string) $valeur, ENT_QUOTES, 'UTF-8');
+}
+?>
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Connexion CaissePro</title>
+    <link rel="stylesheet" href="connexion.css" />
+    <link rel="stylesheet" href="<?= caisseproUrl('asset/css/animations.css') ?>?v=<?= filemtime(__DIR__ . '/caissepro/asset/css/animations.css') ?>" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+  </head>
+  <body>
+    <div class="main-bloc main-content">
+      <div class="hero">
+        <div class="logo-container">
+          <img src="<?= caisseproUrl('asset/img/caisseprologo.png') ?>" class="logo" aria-hidden="true">
+          <h3>CaissePro</h3>
+        </div>
+        <div class="hero-text">
+          <h1>Suivez chaque caisse, chaque opération.</h1>
+          <p>
+            Saisie des entrées et sorties, validation par l’administrateur,
+            soldes à jour par caisse.
+          </p>
+        </div>
+      </div>
+          <div class="form-container">
+        <form action="" method="post">
+          <input type="hidden" name="csrf_token" value="<?= e($_SESSION['login_csrf_token']) ?>">
+          <div class="titre-form">
+            <h1>Connexion</h1>
+            <p>Accédez à votre espace de gestion.</p>
+            <?php if (isset($erreur_msg)) : ?>
+            <p style="color:red;"><?= e($erreur_msg) ?></p>
+            <?php endif; ?>
+          </div>
+          <div class="champ">
+            <label for="email">Email</label>
+            <input
+              type="email"
+              id="email"
+              name="email"
+              placeholder="Entrez votre email"
+              value="<?= e($_POST['email'] ?? '') ?>"
+              autocomplete="username"
+              required
+            />
+          </div>  
+        <div class="champ">
+                <label for="password">Mot de passe</label>
+                <div class="champ-password">
+                  <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Entrez votre mot de passe"
+                    required
+                  />
+                  <span class="icone-password" onclick="voirPassword()">
+                <i class="fa-solid fa-eye" id="icone-oeil"></i>
+             </span>
+           </div>
+          </div>
+          <button type="submit" name="valider">Se connecter</button><br>
+          <p class="contact-admin">Vous n’avez pas de compte, contactez votre administrateur!!</p>
+        </form>
+      </div>
+    </div>
+    <script src="/caissepro/asset/js/visibilite_password.js"></script>
+    <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/caissepro/asset/js/animations.js') ?>"></script>
+  </body>
+</html>

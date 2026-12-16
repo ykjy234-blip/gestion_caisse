@@ -1,0 +1,326 @@
+/* Animations visuelles complémentaires, sans impact sur le flux métier. */
+
+.cpro-scroll-progress {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 11000;
+  width: 100%;
+  height: 3px;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, #2563eb, #38bdf8);
+  will-change: transform;
+}
+
+.main-content.cpro-page-enter {
+  animation: cpro-page-enter 420ms ease-out both;
+}
+
+.main-content.cpro-reveal-ready .cpro-section,
+.main-content.cpro-reveal-ready .cpro-item {
+  opacity: 0;
+  transition: opacity 360ms ease;
+  transition-delay: calc(var(--cpro-reveal-index, 0) * 55ms);
+}
+
+.main-content.cpro-reveal-ready .cpro-section.cpro-visible,
+.main-content.cpro-reveal-ready .cpro-item.cpro-visible {
+  opacity: 1;
+}
+
+.main-content .modal-stat {
+  transition:
+    box-shadow 220ms ease,
+    border-color 220ms ease,
+    transform 220ms ease;
+}
+
+.cpro-hoverable {
+  transition:
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    transform 200ms ease,
+    translate 200ms ease;
+}
+
+@media (hover: hover) {
+  .cpro-hoverable:not(.cpro-hoverable-modal-host):hover:not(:has(.cpro-hoverable:hover)) {
+    translate: 0 -1px;
+    box-shadow: 0 12px 28px rgb(7 29 73 / 10%);
+  }
+
+  .cpro-hoverable:not(.cpro-hoverable-modal-table):hover:not(:has(.cpro-hoverable:hover)) {
+    transform: none;
+  }
+
+  .cpro-hoverable-modal-host:hover:not(:has(.cpro-hoverable:hover)):not(:has(.modal-fond:target, dialog[open])) {
+    transform: none;
+    translate: 0 -1px;
+    box-shadow: 0 12px 28px rgb(7 29 73 / 10%);
+  }
+
+  .modal-historique-transferts.cpro-hoverable-modal-table:hover:not(:has(.cpro-hoverable:hover)) {
+    translate: -50% calc(-50% - 1px);
+  }
+
+  .main-content .historique-transferts > .pagination-transferts.cpro-hoverable:hover {
+    transform: none;
+    translate: none;
+    box-shadow: none;
+  }
+}
+
+.main-content .cpro-hoverable:active:not(.cpro-hoverable-modal-table):not(:has(.cpro-hoverable:active)) {
+  transform: scale(0.99);
+  translate: none;
+}
+
+.main-content .cpro-hoverable-modal-table:not(.modal-historique-transferts):active:not(:has(.cpro-hoverable:active)) {
+  translate: none;
+}
+
+.main-content .cpro-hoverable-modal-host:active:not(:has(.cpro-hoverable:active)) {
+  transform: none;
+  translate: none;
+}
+
+.cpro-scroll-progress {
+  transition: transform 90ms linear;
+}
+
+.main-content :is(input, select, textarea) {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.main-content :is(input, select, textarea):focus-visible {
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 13%);
+}
+
+.main-content :is(button, .btn-modifier, .btn-enregistrer, .btn-rejeter, .lien-dashboard-op):active {
+  transform: scale(0.98);
+}
+
+.main-content :is(button, .btn-modifier, .btn-enregistrer, .btn-rejeter, .lien-dashboard-op) .fa-solid {
+  transition: transform 180ms ease;
+}
+
+.main-content :is(button, .btn-modifier, .btn-enregistrer, .btn-rejeter, .lien-dashboard-op):hover .fa-solid {
+  transform: translateY(-1px);
+}
+
+.caissepro-flash {
+  animation: cpro-notification-enter 320ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
+.caissepro-flash::after {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 0.3rem;
+  left: 0.75rem;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.24;
+  content: "";
+  transform: scaleX(1);
+  transform-origin: left center;
+  animation: cpro-notification-timeout 4s linear both;
+  pointer-events: none;
+}
+
+.modal-fond:target {
+  opacity: 1;
+  visibility: visible;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.modal-fond {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 220ms ease,
+    visibility 220ms ease,
+    display 220ms;
+  transition-behavior: allow-discrete;
+}
+
+.modal-fond .modal-carte {
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+  transition:
+    opacity 220ms ease,
+    transform 220ms cubic-bezier(0.2, 0.7, 0.25, 1),
+    translate 200ms ease;
+}
+
+.modal-fond:target .modal-carte {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  .modal-fond:target {
+    opacity: 0;
+  }
+
+  .modal-fond:target .modal-carte {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+}
+
+.modal-historique-transferts {
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+  transition:
+    opacity 220ms ease,
+    transform 220ms cubic-bezier(0.2, 0.7, 0.25, 1),
+    translate 200ms ease,
+    display 220ms,
+    overlay 220ms;
+  transition-behavior: allow-discrete;
+}
+
+.modal-historique-transferts[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  animation: cpro-dialog-enter 220ms cubic-bezier(0.2, 0.7, 0.25, 1) both;
+}
+
+.modal-historique-transferts::backdrop {
+  opacity: 0;
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  transition:
+    opacity 220ms ease,
+    display 220ms,
+    overlay 220ms;
+  transition-behavior: allow-discrete;
+  animation: cpro-backdrop-enter 220ms ease-out both;
+}
+
+.modal-historique-transferts[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  .modal-historique-transferts[open] {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+
+  .modal-historique-transferts[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+.formulaire-demande-transfert #transfert-source:focus-visible {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 13%);
+}
+
+.formulaire-demande-transfert #transfert-destination:focus-visible {
+  border-color: #0d756c;
+  box-shadow: 0 0 0 3px rgb(13 117 108 / 13%);
+}
+
+@keyframes cpro-page-enter {
+  from {
+    opacity: 0.72;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cpro-notification-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes cpro-notification-timeout {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes cpro-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cpro-backdrop-enter {
+  from {
+    background: rgb(15 23 42 / 0%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-content.cpro-page-enter,
+  .cpro-section,
+  .cpro-item,
+  .cpro-hoverable,
+  .caissepro-flash,
+  .caissepro-flash::after,
+  .modal-fond,
+  .modal-fond .modal-carte,
+  .modal-historique-transferts[open],
+  .modal-historique-transferts,
+  .modal-historique-transferts::backdrop,
+  .cpro-section,
+  .cpro-section.cpro-visible,
+  .cpro-item,
+  .cpro-item.cpro-visible {
+    opacity: 1;
+    transform: none;
+    translate: none;
+    scale: 1;
+    transition-delay: 0ms;
+  }
+
+  .cpro-hoverable:hover,
+  .main-content .cpro-hoverable:active,
+  .main-content :is(button, .btn-modifier, .btn-enregistrer, .btn-rejeter, .lien-dashboard-op):active {
+    transform: none;
+    translate: none;
+  }
+
+  .modal-historique-transferts.cpro-hoverable-modal-table:hover,
+  .modal-historique-transferts.cpro-hoverable-modal-table:active {
+    translate: -50% -50%;
+  }
+}
+
+.main-content.cpro-reveal-ready .operation-op.cpro-visible,
+.main-content.cpro-reveal-ready .operation-op.cpro-visible :is(.cpro-section.cpro-visible, .cpro-item.cpro-visible) {
+  opacity: 1;
+  visibility: visible;
+}
+
+@media screen and (max-width: 480px) {
+  .main-content .operation-op,
+  .main-content .operation-op :is(.cpro-section, .cpro-item),
+  .main-content :is(.op-container, .liste-operations):has(.operation-op) {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    translate: none;
+    transition: none;
+  }
+}

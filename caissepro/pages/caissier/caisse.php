@@ -1,0 +1,106 @@
+<?php
+$caisses = obtenirCaissesCaissier((int) $_SESSION['id']);
+$caissesActives = array_filter($caisses, static fn($caisse) => etatGestionActif($caisse['etat'] ?? null));
+$categoriesActives = obtenirCategoriesActivesCaissier();
+$nombreCaisses = count($caisses);
+$caisseUnique = $nombreCaisses === 1 ? $caisses[0] : null;
+$resumeUnique = $caisseUnique ? obtenirResumeCaisse((int) $caisseUnique['id_caisse']) : null;
+$soldeUnique = $caisseUnique ? obtenirSoldeCaisse((int) $caisseUnique['id_caisse']) : 0;
+$mouvements = $caisseUnique ? obtenirOperationsCaisseCaissierFiltres((int) $_SESSION['id']) : [];
+if ($caisseUnique) {
+    $mouvements = array_values(array_filter($mouvements, static fn($operation) => (int) $operation['id_caisse'] === (int) $caisseUnique['id_caisse']));
+}
+?>
+<div class="entete">
+  <div class="titre-tb">
+    <h2><i class="fa-solid fa-cash-register" aria-hidden="true"></i> <?= $nombreCaisses > 1 ? 'Mes caisses' : 'Ma caisse' ?></h2>
+    <p class="pp"><?= $nombreCaisses > 0 ? ($nombreCaisses === 1 ? htmlspecialchars($caisseUnique['nom'] . ' · ' . $caisseUnique['reference']) : $nombreCaisses . ' caisses affiliées') : 'Aucune caisse affiliée' ?></p>
+  </div>
+  <?php if ($caissesActives && $categoriesActives): ?><div class="entete-actions"><a class="lien-dashboard-op" href="index.php?page=operation"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Nouvelle opération</a></div><?php endif; ?>
+</div>
+
+<?php if ($nombreCaisses === 0): ?>
+  <section class="carte-param"><p class="op">Aucune caisse ne vous est actuellement affiliée.</p></section>
+<?php elseif ($nombreCaisses === 1): ?>
+<section class="macaisse-grille">
+  <article class="carte-caisse <?= (int) $resumeUnique['operations_en_attente'] > 0 ? 'caisse-en-attente' : '' ?>" aria-labelledby="titre-solde">
+    <span class="notification-caisse <?= (int) $resumeUnique['operations_en_attente'] === 0 ? 'notification-caisse-vide' : '' ?>"><i class="fa-solid fa-bell" aria-hidden="true"></i> <?= (int) $resumeUnique['operations_en_attente'] ?></span>
+    <h3 class="caisse-nom" id="titre-solde"><i class="fa-solid fa-wallet" aria-hidden="true"></i> <?= htmlspecialchars($caisseUnique['nom']) ?></h3>
+    <p class="caisse-code"><?= htmlspecialchars($caisseUnique['reference']) ?></p>
+    <p class="caisse-solde"><?= number_format((float) $soldeUnique, 0, ',', '&nbsp;') ?> FCFA</p>
+    <p class="caisse-meta">Opérations validées uniquement</p>
+    <div class="modal-stats">
+      <div class="modal-stat"><span class="modal-stat-label"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resumeUnique['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div>
+      <div class="modal-stat"><span class="modal-stat-label"><i class="fa-solid fa-arrow-up" aria-hidden="true"></i> Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resumeUnique['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div>
+      <div class="modal-stat"><span class="modal-stat-label"><i class="fa-solid fa-clock" aria-hidden="true"></i> En attente</span><span class="modal-stat-valeur valeur-attente"><?= (int) $resumeUnique['operations_en_attente'] ?> · <?= number_format((float) $resumeUnique['montant_en_attente'], 0, ',', '&nbsp;') ?> FCFA</span></div>
+    </div>
+  </article>
+  <article class="carte-param" aria-labelledby="titre-infos">
+    <h3 class="param-titre" id="titre-infos"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Informations de la caisse</h3>
+    <dl class="info-liste">
+      <div class="info-ligne"><dt>Nom</dt><dd><?= htmlspecialchars($caisseUnique['nom']) ?></dd></div>
+      <div class="info-ligne"><dt>Référence</dt><dd><?= htmlspecialchars($caisseUnique['reference']) ?></dd></div>
+      <div class="info-ligne"><dt>Date de création</dt><dd><?= $caisseUnique['date_creation'] ? date('d/m/Y', strtotime($caisseUnique['date_creation'])) : '-' ?></dd></div>
+      <div class="info-ligne"><dt>Caissier affilié</dt><dd><?= htmlspecialchars(trim(($_SESSION['prenom'] ?? '') . ' ' . ($_SESSION['nom'] ?? ''))) ?> (moi)</dd></div>
+      <div class="info-ligne"><dt>Statut</dt><dd><span class="badge <?= ($caisseUnique['etat'] ?? '') === 'Activée' ? 'badge-validee' : 'badge-attente' ?>"><?= htmlspecialchars($caisseUnique['etat'] ?? 'Activée') ?></span></dd></div>
+    </dl>
+  </article>
+</section>
+<section class="carte-param" aria-labelledby="titre-mouvements">
+  <h3 class="param-titre" id="titre-mouvements"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historique des opérations</h3>
+  <div class="mouvements-defilement"><table class="table-mouvements"><tr><th>Référence</th><th>Motif</th><th>Catégorie</th><th>Auteur</th><th>Date</th><th class="col-montant">Montant</th><th>Statut</th></tr>
+    <?php if (!$mouvements): ?>
+      <tr><td colspan="7">Aucun mouvement.</td></tr>
+    <?php else: foreach ($mouvements as $mouvement):
+      $entree = ($mouvement['type_flux'] ?? '') === 'entree';
+      $statut = $mouvement['statut_de_validation'];
+    ?>
+      <tr><td class="ref-op"><?= htmlspecialchars($mouvement['reference']) ?></td><td><?= htmlspecialchars($mouvement['motif']) ?></td><td><?= htmlspecialchars($mouvement['categorie'] ?? '') ?></td><td><?= htmlspecialchars($mouvement['auteur'] ?? '') ?></td><td><?= htmlspecialchars($mouvement['date_heure'] ? date('d/m/Y H:i', strtotime($mouvement['date_heure'])) : '') ?></td><td class="col-montant <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $mouvement['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td><span class="badge <?= $statut === 'valider' ? 'badge-validee' : ($statut === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statut === 'valider' ? 'Validée' : ($statut === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td></tr>
+    <?php endforeach; endif; ?>
+  </table></div>
+</section>
+<?php else: ?>
+<section class="grille-caisses">
+  <?php foreach ($caisses as $caisseMulti):
+    $idCaisseMulti = (int) $caisseMulti['id_caisse'];
+    $resumeMulti = obtenirResumeCaisse($idCaisseMulti);
+    $soldeMulti = obtenirSoldeCaisse($idCaisseMulti);
+    $supprimee = ($caisseMulti['etat'] ?? '') === 'Supprimée';
+    $operationsEnAttente = (int) $resumeMulti['operations_en_attente'];
+  ?>
+    <article class="carte-caisse <?= $supprimee ? 'caisse-supprimee' : ($operationsEnAttente > 0 ? 'caisse-en-attente' : '') ?>">
+      <a href="#detail-caisse-<?= $idCaisseMulti ?>">
+        <?php if (!$supprimee && $operationsEnAttente > 0): ?><span class="notification-caisse"><i class="fa-solid fa-bell" aria-hidden="true"></i> <?= $operationsEnAttente ?></span><?php endif; ?>
+        <h3 class="caisse-nom"><i class="fa-solid fa-wallet" aria-hidden="true"></i> <?= htmlspecialchars($caisseMulti['nom']) ?></h3>
+        <p class="caisse-code"><?= htmlspecialchars($caisseMulti['reference']) ?></p>
+        <p class="caisse-solde"><?= number_format((float) $soldeMulti, 0, ',', '&nbsp;') ?> FCFA</p>
+        <div class="modal-stats">
+          <div class="modal-stat"><span class="modal-stat-label">Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resumeMulti['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div>
+          <div class="modal-stat"><span class="modal-stat-label">Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resumeMulti['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div>
+        </div>
+        <span class="badge <?= $supprimee ? 'badge-attente' : 'badge-validee' ?>"><?= htmlspecialchars($caisseMulti['etat']) ?></span>
+      </a>
+    </article>
+  <?php endforeach; ?>
+</section>
+<?php foreach ($caisses as $caisseMulti):
+  $idCaisseMulti = (int) $caisseMulti['id_caisse'];
+  $resumeMulti = obtenirResumeCaisse($idCaisseMulti);
+  $soldeMulti = obtenirSoldeCaisse($idCaisseMulti);
+  $operationsMulti = obtenirOperationsCaisseCaissierFiltres((int) $_SESSION['id']);
+  $operationsMulti = array_values(array_filter($operationsMulti, static fn($operation) => (int) $operation['id_caisse'] === $idCaisseMulti));
+?>
+<div class="modal-fond" id="detail-caisse-<?= $idCaisseMulti ?>" role="dialog" aria-modal="true" aria-labelledby="titre-detail-caisse-<?= $idCaisseMulti ?>">
+  <a class="modal-arriere" href="#fermer" aria-label="Fermer"></a>
+  <section class="modal-carte modal-caisse-caissier modal-detail-caisse">
+    <div class="modal-entete"><div><h3 class="modal-titre" id="titre-detail-caisse-<?= $idCaisseMulti ?>"><?= htmlspecialchars($caisseMulti['nom']) ?></h3><p class="modal-sous-titre"><?= htmlspecialchars($caisseMulti['reference']) ?></p></div><a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a></div>
+    <div class="modal-stats"><div class="modal-stat"><span class="modal-stat-label">Solde actuel</span><span class="modal-stat-valeur"><?= number_format((float) $soldeMulti, 0, ',', '&nbsp;') ?> FCFA</span></div><div class="modal-stat"><span class="modal-stat-label">Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resumeMulti['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div><div class="modal-stat"><span class="modal-stat-label">Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resumeMulti['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div></div>
+    <div class="mouvements-defilement"><table class="table-mouvements"><tr><th>Référence</th><th>Motif</th><th>Auteur</th><th>Date</th><th>Montant</th><th>Statut</th></tr>
+    <?php foreach ($operationsMulti as $operation): $entree = ($operation['type_flux'] ?? '') === 'entree'; ?>
+      <tr><td><?= htmlspecialchars($operation['reference']) ?></td><td><?= htmlspecialchars($operation['motif']) ?></td><td><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td><?= htmlspecialchars(date('d/m/Y H:i', strtotime($operation['date_heure']))) ?></td><td class="<?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td><span class="badge <?= $operation['statut_de_validation'] === 'valider' ? 'badge-validee' : ($operation['statut_de_validation'] === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $operation['statut_de_validation'] === 'valider' ? 'Validée' : ($operation['statut_de_validation'] === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td></tr>
+    <?php endforeach; if (!$operationsMulti): ?><tr><td colspan="6">Aucune opération.</td></tr><?php endif; ?>
+    </table></div>
+  </section>
+</div>
+<?php endforeach; ?>
+<?php endif; ?>

@@ -1,0 +1,149 @@
+<?php
+
+// Empêche tout traitement sauf celui déclenché par un formulaire POST.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    return;
+}
+
+// Prépare une destination locale conservant la page et ses paramètres actuels.
+$scriptRetour = $_SERVER['SCRIPT_NAME'] ?? 'index.php';
+if (!is_string($scriptRetour) || $scriptRetour === '' || $scriptRetour[0] !== '/' || strncmp($scriptRetour, '//', 2) === 0 || preg_match('/[\r\n]/', $scriptRetour)) {
+    $scriptRetour = 'index.php';
+}
+$destinationRetour = $scriptRetour;
+// Ajoute les paramètres de requête à la destination de retour lorsqu'ils sont sûrs.
+$queryString = $_SERVER['QUERY_STRING'] ?? '';
+if (is_string($queryString) && $queryString !== '' && !preg_match('/[\r\n]/', $queryString)) {
+    $destinationRetour .= '?' . $queryString;
+}
+
+// Vérifie le jeton CSRF propre aux actions du responsable.
+if (!isset($_POST['csrf_token']) || !verifierCsrfTokenResponsable($_POST['csrf_token'])) {
+    $_SESSION['message_erreur'] = 'La session du formulaire a expiré. Veuillez réessayer.';
+    header('Location: ' . $destinationRetour);
+    exit;
+}
+
+// Identifie la commande métier demandée.
+$action = $_POST['action'] ?? '';
+
+// Centre les traitements métier et convertit leurs exceptions en messages de session.
+try {
+    // Sélectionne la fonction correspondant à chaque action du responsable.
+    switch ($action) {
+        case 'creer_operation':
+            // Crée une opération liée à la caisse et à la catégorie choisies.
+            creerOperation(
+                $_POST['motif'] ?? '',
+                $_POST['montant'] ?? 0,
+                $_POST['id_caisse'] ?? 0,
+                $_POST['id_categorie'] ?? 0,
+                $_POST['id_caisse_source'] ?? null
+            );
+            $_SESSION['message_succes'] = 'Opération enregistrée avec succès.';
+            break;
+        case 'creer_transfert_caisse':
+            // Enregistre une demande de transfert en attente de validation.
+            creerTransfertCaisse(
+                $_POST['id_caisse_source'] ?? 0,
+                $_POST['id_caisse_destination'] ?? 0,
+                $_POST['montant'] ?? 0
+            );
+            $_SESSION['message_succes'] = 'Demande de transfert enregistrée. Elle sera appliquée après validation.';
+            unset($_SESSION['responsable_transfert_form']);
+            break;
+        case 'valider_operation':
+            // Autorise une opération appartenant au périmètre du responsable connecté.
+            validerOperationResponsable((int) $_SESSION['id'], (int) ($_POST['id_operation'] ?? 0));
+            $_SESSION['message_succes'] = 'Opération validée avec succès.';
+            break;
+        case 'rejeter_operation':
+            // Rejette une opération appartenant au périmètre du responsable connecté.
+            rejeterOperationResponsable((int) $_SESSION['id'], (int) ($_POST['id_operation'] ?? 0));
+            $_SESSION['message_succes'] = 'Opération rejetée avec succès.';
+            break;
+        case 'modifier_profil':
+            // Met à jour les informations personnelles du responsable connecté.
+            modifierProfilResponsable(
+                (int) $_SESSION['id'],
+                $_POST['nom'] ?? '',
+                $_POST['prenom'] ?? '',
+                $_POST['email'] ?? ''
+            );
+            $_SESSION['message_succes'] = 'Profil modifié avec succès.';
+            break;
+        case 'modifier_mot_de_passe':
+            // Vérifie que les deux saisies du nouveau mot de passe sont identiques.
+            if (($_POST['mdp_nouveau'] ?? '') !== ($_POST['mdp_confirmation'] ?? '')) {
+                throw new InvalidArgumentException('La confirmation du mot de passe ne correspond pas.');
+            }
+            modifierMotDePasseResponsable(
+                (int) $_SESSION['id'],
+                $_POST['mdp_actuel'] ?? '',
+                $_POST['mdp_nouveau'] ?? ''
+            );
+            $_SESSION['message_succes'] = 'Mot de passe modifié avec succès.';
+            break;
+        case 'creer_categorie':
+            // Ajoute une catégorie disponible pour les opérations du responsable.
+            creerCategorieResponsable($_POST['libelle'] ?? '', $_POST['type_flux'] ?? '');
+            $_SESSION['message_succes'] = 'Catégorie créée avec succès.';
+            break;
+        case 'modifier_categorie':
+            // Modifie une catégorie existante avec le nouveau libellé et type de flux.
+            modifierCategorieResponsable(
+                (int) ($_POST['id_categorie'] ?? 0),
+                $_POST['libelle'] ?? '',
+                $_POST['type_flux'] ?? ''
+            );
+            $_SESSION['message_succes'] = 'Catégorie modifiée avec succès.';
+            break;
+        case 'modifier_preferences':
+            // Charge les préférences actuelles pour conserver les options absentes du formulaire.
+            $preferencesActuelles = obtenirPreferencesResponsable((int) $_SESSION['id']);
+            $notifAttente = isset($_POST['notif_fields_present'])
+                ? isset($_POST['notif_attente'])
+                : (int) $preferencesActuelles['notif_attente'] === 1;
+            $notifNegatif = isset($_POST['notif_fields_present'])
+                ? isset($_POST['notif_negatif'])
+                : (int) $preferencesActuelles['notif_negatif'] === 1;
+            modifierPreferencesResponsable(
+                (int) $_SESSION['id'],
+                $_POST['devise'] ?? 'XOF',
+                $_POST['format_date'] ?? $preferencesActuelles['format_date'],
+                $notifAttente,
+                $notifNegatif
+            );
+            $_SESSION['message_succes'] = 'Préférences appliquées pour la session en cours.';
+            break;
+        default:
+            // Rejette toute action non prise en charge par le routeur métier.
+            throw new InvalidArgumentException('Action non reconnue.');
+    }
+} catch (Throwable $erreur) {
+    // Conserve le message d'erreur pour affichage au retour sur la page concernée.
+    $_SESSION['message_erreur'] = $erreur->getMessage();
+    // Préserve les champs saisis afin d'éviter une nouvelle saisie complète après une erreur.
+    if ($action === 'creer_operation') {
+        $_SESSION['responsable_operation_form'] = array_intersect_key(
+            $_POST,
+            array_flip(['motif', 'montant', 'id_caisse', 'id_categorie', 'id_caisse_source'])
+        );
+    }
+    if ($action === 'creer_transfert_caisse') {
+        $_SESSION['responsable_transfert_form'] = array_intersect_key(
+            $_POST,
+            array_flip(['id_caisse_source', 'id_caisse_destination', 'montant'])
+        );
+    }
+    if ($action === 'creer_categorie') {
+        $_SESSION['responsable_categorie_form'] = array_intersect_key(
+            $_POST,
+            array_flip(['libelle', 'type_flux'])
+        );
+    }
+}
+
+$destination = preg_replace('/#.*$/', '', $destinationRetour);
+header('Location: ' . $destination);
+exit;

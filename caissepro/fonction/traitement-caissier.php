@@ -1,0 +1,126 @@
+<?php
+
+// Seuls les formulaires envoyés en POST peuvent déclencher un traitement.
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    return;
+}
+
+// Construit une destination de retour locale, sans accepter une URL externe ou contenant des caractères invalides.
+$scriptRetour = $_SERVER['SCRIPT_NAME'] ?? 'index.php';
+if (!is_string($scriptRetour) || $scriptRetour === '' || $scriptRetour[0] !== '/' || strncmp($scriptRetour, '//', 2) === 0 || preg_match('/[\r\n]/', $scriptRetour)) {
+    $scriptRetour = 'index.php';
+}
+$destinationRetour = $scriptRetour;
+
+// Conserve la chaîne de requête afin de revenir sur la vue exacte demandée.
+$queryString = $_SERVER['QUERY_STRING'] ?? '';
+if (is_string($queryString) && $queryString !== '' && !preg_match('/[\r\n]/', $queryString)) {
+    $destinationRetour .= '?' . $queryString;
+}
+
+// Vérifie le jeton CSRF avant toute modification liée à la session du caissier.
+if (!isset($_POST['csrf_token']) || !verifierCsrfTokenCaissier($_POST['csrf_token'])) {
+    $_SESSION['message_erreur'] = 'La session du formulaire a expiré. Veuillez réessayer.';
+    header('Location: ' . $destinationRetour);
+    exit;
+}
+
+// Identifie l'action métier demandée par le formulaire soumis.
+$action = $_POST['action'] ?? '';
+
+// Centralise les traitements et transforme toute erreur métier ou système en message affichable.
+try {
+    // Oriente chaque action vers la fonction métier correspondante.
+    switch ($action) {
+        case 'creer_operation':
+            // Enregistre une nouvelle opération à partir des données de caisse, catégorie et montant.
+            creerOperation(
+                $_POST['motif'] ?? '',
+                $_POST['montant'] ?? 0,
+                $_POST['id_caisse'] ?? 0,
+                $_POST['id_categorie'] ?? 0,
+                $_POST['id_caisse_source'] ?? null
+            );
+            $_SESSION['message_succes'] = 'Opération enregistrée avec succès.';
+            break;
+        case 'creer_transfert_caisse':
+            // Crée une demande de transfert entre deux caisses; son application reste soumise à validation.
+            creerTransfertCaisse(
+                $_POST['id_caisse_source'] ?? 0,
+                $_POST['id_caisse_destination'] ?? 0,
+                $_POST['montant'] ?? 0
+            );
+            $_SESSION['message_succes'] = 'Demande de transfert enregistrée. Elle sera appliquée après validation.';
+            unset($_SESSION['caissier_transfert_form']);
+            break;
+        case 'modifier_profil':
+            // Met à jour les informations personnelles du caissier actuellement connecté.
+            modifierProfilCaissier(
+                (int) $_SESSION['id'],
+                $_POST['nom'] ?? '',
+                $_POST['prenom'] ?? '',
+                $_POST['email'] ?? ''
+            );
+            $_SESSION['message_succes'] = 'Profil modifié avec succès.';
+            break;
+        case 'modifier_mot_de_passe':
+            // Vérifie localement la confirmation avant toute modification du mot de passe.
+            if (($_POST['mdp_nouveau'] ?? '') !== ($_POST['mdp_confirmation'] ?? '')) {
+                throw new InvalidArgumentException('La confirmation du mot de passe ne correspond pas.');
+            }
+            // Utilise l'identifiant de session pour modifier uniquement le mot de passe du caissier concerné.
+            modifierMotDePasseCaissier(
+                (int) $_SESSION['id'],
+                $_POST['mdp_actuel'] ?? '',
+                $_POST['mdp_nouveau'] ?? ''
+            );
+            $_SESSION['message_succes'] = 'Mot de passe modifié avec succès.';
+            break;
+        case 'modifier_preferences':
+            // Charge les préférences existantes afin de préserver les valeurs non présentes dans certains formulaires.
+            $preferencesActuelles = obtenirPreferencesCaissier((int) $_SESSION['id']);
+            $notifValidee = isset($_POST['notif_fields_present'])
+                ? isset($_POST['notif_validee'])
+                : (int) $preferencesActuelles['notif_validee'] === 1;
+            $notifRejete = isset($_POST['notif_fields_present'])
+                ? isset($_POST['notif_rejete'])
+                : (int) $preferencesActuelles['notif_rejete'] === 1;
+            $notifNegatif = isset($_POST['notif_fields_present'])
+                ? isset($_POST['notif_negatif'])
+                : (int) $preferencesActuelles['notif_negatif'] === 1;
+            modifierPreferencesCaissier(
+                (int) $_SESSION['id'],
+                $_POST['format_date'] ?? $preferencesActuelles['format_date'],
+                $notifValidee,
+                $notifRejete,
+                $notifNegatif
+            );
+            $_SESSION['message_succes'] = 'Préférences appliquées pour la session en cours.';
+            break;
+        default:
+            // Refuse explicitement toute commande autre que celles prises en charge ci-dessus.
+            throw new InvalidArgumentException('Action non reconnue.');
+    }
+} catch (Throwable $erreur) {
+    // Rend l'erreur disponible dans la session pour l'afficher sur la page de retour.
+    $_SESSION['message_erreur'] = $erreur->getMessage();
+    // Préserve les champs de l'opération saisie afin de faciliter la correction après une erreur.
+    if ($action === 'creer_operation') {
+        $_SESSION['caissier_operation_form'] = array_intersect_key(
+            $_POST,
+            array_flip(['motif', 'montant', 'id_caisse', 'id_categorie', 'id_caisse_source'])
+        );
+    }
+    // Préserve les champs du transfert saisi afin de ne pas perdre les informations déjà renseignées.
+    if ($action === 'creer_transfert_caisse') {
+        $_SESSION['caissier_transfert_form'] = array_intersect_key(
+            $_POST,
+            array_flip(['id_caisse_source', 'id_caisse_destination', 'montant'])
+        );
+    }
+}
+
+// Supprime toute ancre éventuelle avant la redirection HTTP finale.
+$destination = preg_replace('/#.*$/', '', $destinationRetour);
+header('Location: ' . $destination);
+exit;

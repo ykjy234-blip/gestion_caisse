@@ -1,0 +1,3634 @@
+/* ---------- 1. Réinitialisation ---------- */
+
+* {
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+/* ---------- 2. Variables ---------- */
+
+:root {
+  /* Interface */
+  --couleur-principale: #0d756c;
+  --couleur-logo: #cbfaf0;
+  --couleur-titre: #0a3d38;
+  --couleur-texte: #4b6a67;
+  --couleur-surface: #fefefe;
+  --couleur-fond: #f4f5f9;
+  --couleur-bordure: #e8eaee;
+  --couleur-noir: #111827;
+  --couleur-gris: #6b7280;
+  --couleur-actif-fond: #d9f5e5;
+
+  /* Flux */
+  --couleur-entree: #049669;
+  --couleur-sortie: #e21d48;
+
+  /* Graphiques */
+  --graph-entree: #3f9a70;
+  --graph-sortie: #d9374e;
+  --graph-piste: #eceef3;
+  --cat-1: #3f9a70;
+  --cat-2: #2a9d8f;
+  --cat-3: #7c3aed;
+  --cat-4: #d9374e;
+  --cat-5: #d9902a;
+}
+
+/* ---------- 3. Police et base ---------- */
+
+@font-face {
+  font-family: "Montserrat";
+  src:
+    url("../font/Montserrat.woff") format("woff"),
+    url("../font/Montserrat.ttf") format("truetype"),
+    url("../font/Montserrat.otf") format("opentype");
+  font-display: swap;
+}
+
+body {
+  min-height: 100vh;
+  font-family: "Montserrat", sans-serif;
+  display: flex;
+}
+
+h2,
+p.pp {
+  margin-left: 1rem;
+  height: 3rem;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+/* =====================================================================
+   4. MISE EN PAGE
+   ===================================================================== */
+
+/* ----- Barre latérale ----- */
+
+.routeur-bloc {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100vh;
+  width: 20%;
+  display: flex;
+  flex-direction: column;
+  padding: 1rem;
+  background-color: var(--couleur-surface);
+  overflow-y: auto;
+}
+
+/* Logo */
+
+.logo-container {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+}
+
+.logo {
+  height: 30px;
+  width: 30px;
+  border-radius: 7px;
+  flex: 0 0 30px;
+  object-fit: contain;
+}
+
+.logo-container h3 {
+  color: black;
+}
+
+/* Navigation */
+
+.routeur-bloc nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  list-style: none;
+}
+
+nav ul li a {
+  text-decoration: none;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--couleur-texte);
+  font-size: 1rem;
+  padding: 0.5rem;
+  border-radius: 10px;
+  margin: 0.2rem 0;
+}
+
+nav a:hover,
+nav ul li a.active {
+  background-color: var(--couleur-logo);
+  color: var(--couleur-principale);
+  opacity: 0.9;
+}
+
+/* Compte utilisateur ancré en bas de la barre latérale */
+
+.account-section {
+  position: relative;
+  margin-top: auto;
+  padding: 8px;
+  background-color: var(--couleur-fond);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 10px;
+}
+
+/* Case cachée mais toujours accessible au clavier */
+.account-check {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.account-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 10px;
+  color: var(--couleur-noir);
+  text-align: left;
+  background-color: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+/* Survol + menu ouvert */
+.account-toggle:hover,
+.account-check:checked + .account-toggle {
+  background-color: var(--couleur-logo);
+}
+
+/* Focus clavier */
+.account-check:focus-visible + .account-toggle,
+.account-menu a:focus-visible,
+.account-menu .btn-deconnexion:focus-visible {
+  outline: 2px solid var(--couleur-principale);
+  outline-offset: 2px;
+}
+
+.account-avatar {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  color: var(--couleur-principale);
+  font-weight: 700;
+  background-color: var(--couleur-logo);
+  border-radius: 50%;
+}
+
+/* L'avatar change de couleur au survol / menu ouvert */
+.account-toggle:hover .account-avatar,
+.account-check:checked + .account-toggle .account-avatar {
+  background-color: var(--couleur-surface);
+}
+
+.account-info {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+}
+
+.account-type {
+  color: var(--couleur-titre);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.account-email {
+  overflow: hidden;
+  color: var(--couleur-gris);
+  font-size: 0.72rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Menu fermé par défaut */
+.account-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  left: 0;
+  z-index: 2;
+  display: none;
+  padding: 6px;
+  background-color: var(--couleur-fond);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(17 24 39 / 10%);
+}
+
+/* Menu ouvert quand la case est cochée */
+.account-check:checked ~ .account-menu {
+  display: block;
+}
+
+.account-menu a,
+.account-menu .btn-deconnexion {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  color: var(--couleur-texte);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: center;
+  text-decoration: none;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+/* Même couleur pour Paramètres et Se déconnecter : survol + clic */
+.account-menu a:hover,
+.account-menu .btn-deconnexion:hover,
+.account-menu a:active,
+.account-menu .btn-deconnexion:active {
+  color: var(--couleur-principale);
+  background-color: var(--couleur-logo);
+  transform: none;
+}
+
+/* ----- Contenu principal et en-têtes ----- */
+
+.main-content {
+  margin-left: 20%;
+  width: 80%;
+  min-height: 100vh;
+  padding: 1rem;
+  background-color: var(--couleur-fond);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 1rem;
+}
+
+.entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+/* =====================================================================
+   5. COMPOSANTS COMMUNS
+   ===================================================================== */
+
+/* ----- Boutons ----- */
+
+button,
+.lien-dashboard-op {
+  border-radius: 20px;
+  padding: 0.8rem;
+  background-color: var(--couleur-principale);
+  color: var(--couleur-titre);
+  cursor: pointer;
+  font-size: 0.9rem;
+  height: 3rem;
+}
+
+button {
+  border: none;
+  width: 10rem;
+}
+
+/* Lien « + Nouvelle … » dans les en-têtes de page */
+.lien-dashboard-op {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 10rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+button:hover,
+.lien-dashboard-op:hover {
+  transform: scale(1.05);
+  opacity: 0.9;
+}
+
+/* « Modifier » / « Annuler » (liens ou boutons) */
+.btn-modifier {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1rem;
+  width: auto;
+  height: auto;
+  padding: 0.7rem 1.1rem;
+  background-color: var(--couleur-surface);
+  color: var(--couleur-noir);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+a.btn-modifier:hover {
+  background-color: var(--couleur-fond);
+}
+
+/* « Valider » (réutilise .btn-modifier) */
+.btn-valider {
+  margin-top: 0;
+  height: 45px;
+}
+
+/* « Enregistrer » (lien ou bouton) */
+.btn-enregistrer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 45px;
+  margin-top: 0.25rem;
+  padding: 0 1.3rem;
+  background-color: #46928a;
+  color: var(--couleur-titre);
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+/* « Supprimer » (désactivé tant que des éléments sont liés) */
+.btn-supprimer {
+  width: auto;
+  margin-right: auto;
+  padding: 0 1.3rem;
+  color: var(--couleur-sortie);
+  font-family: inherit;
+  font-weight: 500;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-sortie);
+  border-radius: 10px;
+}
+
+.btn-supprimer:hover:not(:disabled) {
+  background-color: #fdecef;
+}
+
+.btn-supprimer:disabled {
+  color: #c97a8e;
+  border-color: #d8a3b1;
+  opacity: 0.8;
+  cursor: not-allowed;
+}
+
+/* Boutons de la carte « Session » */
+.btn-session {
+  width: 100%;
+  height: 45px;
+  padding: 0 1rem;
+  color: var(--couleur-noir);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 10px;
+}
+
+.btn-session-danger {
+  color: var(--couleur-sortie);
+  border-color: var(--couleur-sortie);
+}
+
+.btn-session:hover {
+  transform: none;
+  opacity: 1;
+  background-color: var(--couleur-fond);
+}
+
+.btn-session-danger:hover {
+  background-color: #fdecef;
+}
+
+/* ----- Cartes (styles communs) ----- */
+
+.transaction,
+.caisse-items,
+.stat,
+.operation,
+.caisse-container,
+.op-container {
+  background-color: var(--couleur-surface);
+  border: 2px solid var(--couleur-bordure);
+  border-radius: 20px;
+}
+
+.caisse-items {
+  background-color: var(--couleur-fond);
+}
+
+/* Cartes plus fines : graphiques, listes et formulaires */
+.carte-flux,
+.carte-categories,
+.liste-categories,
+.form-categorie {
+  border-width: 1px;
+  border-radius: 18px;
+}
+
+/* ----- Badges (statuts, type de flux) ----- */
+
+.badge {
+  display: inline-block;
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge-entree,
+.badge-validee {
+  background-color: var(--couleur-actif-fond);
+  color: var(--couleur-entree);
+}
+
+.badge-sortie {
+  background-color: #fde4e9;
+  color: var(--couleur-sortie);
+}
+
+.badge-rejete,
+.badge-rejetee {
+  background-color: #fde4e9;
+  color: var(--couleur-sortie);
+}
+
+.badge-attente {
+  background-color: #fdf0c3;
+  color: #8a4b08;
+}
+
+/* ----- Tableaux ----- */
+
+.operation-op {
+  display: flex;
+  overflow-x: auto;
+}
+
+.liste-operations .operation-op {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.operation-op table {
+  width: 100%;
+}
+
+.liste-operations .operation-op table {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.liste-operations .operation-op th,
+.liste-operations .operation-op td.op {
+  padding: 0.8rem 0.45rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.liste-operations .operation-op th:nth-child(1),
+.liste-operations .operation-op td:nth-child(1) {
+  width: 8%;
+}
+
+.liste-operations .operation-op th:nth-child(2),
+.liste-operations .operation-op td:nth-child(2) {
+  width: 12%;
+}
+
+.liste-operations .operation-op th:nth-child(3),
+.liste-operations .operation-op td:nth-child(3) {
+  width: 11%;
+}
+
+.liste-operations .operation-op th:nth-child(4),
+.liste-operations .operation-op td:nth-child(4) {
+  width: 11%;
+}
+
+.liste-operations .operation-op th:nth-child(5),
+.liste-operations .operation-op td:nth-child(5) {
+  width: 11%;
+}
+
+.liste-operations .operation-op th:nth-child(6),
+.liste-operations .operation-op td:nth-child(6) {
+  width: 13%;
+}
+
+.liste-operations .operation-op th:nth-child(7),
+.liste-operations .operation-op td:nth-child(7) {
+  width: 12%;
+}
+
+.liste-operations .operation-op th:nth-child(8),
+.liste-operations .operation-op td:nth-child(8) {
+  width: 9%;
+}
+
+.liste-operations .operation-op th:nth-child(9),
+.liste-operations .operation-op td:nth-child(9) {
+  width: 13%;
+}
+
+.op-container .operation-op {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.op-container .operation-op table {
+  table-layout: fixed;
+}
+
+.op-container .operation-op th,
+.op-container .operation-op td.op {
+  padding: 0.65rem 0.4rem;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.op-container .operation-op td.ref-op {
+  white-space: nowrap;
+}
+
+.op-container .operation-op th:nth-child(9),
+.op-container .operation-op td:nth-child(9) {
+  width: 16%;
+}
+
+th {
+  color: var(--couleur-gris);
+  vertical-align: top;
+  text-align: left;
+  padding: 20px 38px;
+  white-space: pre;
+  border-bottom: 2px solid var(--couleur-bordure);
+}
+
+.op {
+  padding: 20px 33px;
+}
+
+td.op {
+  font-size: 0.9rem;
+  color: var(--couleur-noir);
+  border-bottom: 1px solid var(--couleur-bordure);
+  vertical-align: middle;
+}
+
+.statut-operation {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.statut-operation-details {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--couleur-gris);
+  font-size: 0.72rem;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ref-op {
+  color: var(--couleur-gris);
+}
+
+.montant-entree {
+  color: var(--couleur-entree);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.montant-sortie {
+  color: var(--couleur-sortie);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ----- Formulaires ----- */
+
+.param-ligne {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.champ-param {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.9rem;
+}
+
+.champ-param label {
+  color: var(--couleur-noir);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.champ-param input,
+.champ-param select {
+  width: 100%;
+  height: 45px;
+  padding: 0 14px;
+  color: var(--couleur-noir);
+  font: inherit;
+  font-size: 0.9rem;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 10px;
+}
+
+.champ-param input::placeholder {
+  color: #a3a9b5;
+}
+
+.champ-param input:focus-visible,
+.champ-param select:focus-visible {
+  outline: 2px solid var(--couleur-principale);
+  outline-offset: 1px;
+}
+
+/* Texte d'aide sous un champ et indice « (automatique) » */
+.champ-note {
+  margin-top: 0.15rem;
+  color: var(--couleur-gris);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.indice {
+  color: var(--couleur-gris);
+  font-weight: 400;
+}
+
+/* Champ mot de passe avec icône « œil » */
+
+.champ-password {
+  position: relative;
+  width: 100%;
+}
+
+.icone-password {
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  color: #777;
+}
+
+.icone-password:hover,
+.icone-password:focus-visible {
+  color: var(--couleur-principale);
+}
+
+.icone-password:focus-visible {
+  outline: 2px solid var(--couleur-logo);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Évite que le texte passe sous l'icône */
+.champ-password input {
+  padding-right: 3rem;
+}
+
+/* =====================================================================
+   6. PAGES
+   ===================================================================== */
+
+/* ---------- 6.1 Tableau de bord ---------- */
+
+/* Disposition */
+
+.solde {
+  display: flex;
+  gap: 1rem;
+}
+
+.flux-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.stat {
+  width: 60%;
+}
+
+.operation {
+  width: 40%;
+}
+
+.caisse-container,
+.op-container {
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+}
+
+.caisse {
+  display: flex;
+  gap: 16px;
+}
+
+/* Cartes de synthèse (Entrées, Sorties, Solde, À valider, Caisses) */
+
+.transaction,
+.caisse-items {
+  flex: 1;
+  height: 120px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 1rem 1.2rem;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+.info-carte {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.info-label {
+  font-size: 0.9rem;
+  color: var(--couleur-gris);
+}
+
+.info-valeur {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--couleur-noir);
+}
+
+.info-sous {
+  font-size: 0.85rem;
+  color: var(--couleur-gris);
+}
+
+.valeur-entree {
+  color: var(--couleur-entree);
+}
+
+.valeur-sortie {
+  color: var(--couleur-sortie);
+}
+
+.valeur-attente {
+  color: #a85a0b;
+}
+
+/* Cartes des graphiques */
+
+.carte-flux,
+.carte-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  align-self: stretch; /* les deux cartes ont la même hauteur */
+  padding: 1.2rem 1.4rem;
+}
+
+.carte-entete {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+.carte-titre {
+  color: var(--couleur-noir);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Légende */
+
+.legende {
+  display: flex;
+  gap: 1rem;
+  list-style: none;
+  color: var(--couleur-gris);
+  font-size: 0.85rem;
+}
+
+.legende li {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.pastille {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.pastille-entree {
+  background-color: var(--graph-entree);
+}
+
+.pastille-sortie {
+  background-color: var(--graph-sortie);
+}
+
+/* Histogramme : flux des 7 derniers jours */
+
+.graph-barres {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  align-items: end;
+  gap: 0.25rem;
+  margin-top: auto;
+}
+
+.graph-jour {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.graph-paire {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  height: 200px;
+}
+
+.barre {
+  flex: 0 1 24px;
+  min-width: 8px;
+  max-width: 24px;
+  height: var(--h, 0%);
+  border-radius: 5px 5px 2px 2px;
+  transform-origin: bottom;
+  animation: monter 0.6s ease-out both;
+}
+
+.barre-entree {
+  background-color: var(--graph-entree);
+}
+
+.barre-sortie {
+  background-color: var(--graph-sortie);
+}
+
+.graph-label {
+  color: var(--couleur-gris);
+  font-size: 0.85rem;
+}
+
+/* Répartition par catégorie */
+
+.liste-cat {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  list-style: none;
+}
+
+.cat-infos {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+
+.cat-nom {
+  color: var(--couleur-noir);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.cat-flux {
+  color: var(--couleur-gris);
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+.cat-pct {
+  color: var(--couleur-noir);
+  font-size: 0.95rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cat-piste {
+  height: 8px;
+  overflow: hidden;
+  background-color: var(--graph-piste);
+  border-radius: 999px;
+}
+
+.cat-remplissage {
+  display: block;
+  width: var(--w, 0%);
+  height: 100%;
+  background-color: var(--c, var(--couleur-principale));
+  border-radius: 999px;
+  animation: remplir 0.8s ease-out both;
+}
+
+/* ---------- 6.2 Opérations ---------- */
+
+.liste-operations {
+  background-color: var(--couleur-surface);
+}
+
+.bloc-entete {
+  padding: 16px;
+}
+
+.entete-op {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+}
+
+.recherche-motif {
+  flex: 1;
+  height: 50px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 2px solid var(--couleur-bordure);
+}
+
+.footer {
+  margin-top: 1rem;
+}
+
+.pp-footer {
+  padding: 10px;
+}
+
+/* Récapitulatif du flux dans la fenêtre « Nouvelle opération » */
+.flux-categorie {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+  color: var(--couleur-gris);
+  font-size: 0.95rem;
+}
+
+/* ---------- 6.3 Caisses ---------- */
+
+.liste-caisses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-auto-rows: 1fr;
+  gap: 1rem;
+}
+
+.carte-caisse {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 1.2rem;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 18px;
+}
+
+/* Nom et code : aussi utilisés dans les cartes du tableau de bord */
+.caisse-nom {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--couleur-noir);
+}
+
+.caisse-code {
+  font-size: 0.85rem;
+  color: var(--couleur-gris);
+}
+
+.caisse-solde {
+  margin: 0.8rem 0 0.4rem;
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--couleur-noir);
+}
+
+.caisse-meta {
+  font-size: 0.85rem;
+  color: var(--couleur-gris);
+}
+
+.carte-caisse-creer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 1.2rem;
+  background-color: transparent;
+  color: var(--couleur-principale);
+  border: 1.5px dashed #cdd3dc;
+  border-radius: 18px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.carte-caisse-creer:hover {
+  background-color: var(--couleur-logo);
+}
+
+/* ---------- 6.4 Catégories ---------- */
+
+/* Tableau */
+
+.liste-categories {
+  padding: 1rem 1.2rem;
+  overflow: visible;
+}
+
+.flux-container > .liste-categories {
+  width: 100%;
+}
+
+.table-categories-wrapper {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.table-categories-wrapper-admin {
+  overflow-x: visible;
+}
+
+.table-categories-wrapper-admin .table-categories {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+.table-categories-wrapper-admin .table-categories th:last-child,
+.table-categories-wrapper-admin .table-categories td:last-child {
+  white-space: normal;
+}
+
+.table-categories-wrapper-admin .table-categories td:last-child .btn-modifier {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media screen and (min-width: 769px) {
+  .categories-admin-layout > .liste-categories {
+    flex: 0 1 74%;
+    width: 74%;
+  }
+
+  .categories-admin-layout > .form-categorie {
+    flex: 0 1 24%;
+    width: 24%;
+  }
+}
+
+.table-categories {
+  width: 100%;
+  min-width: 900px;
+  table-layout: fixed;
+}
+
+.liste-categories .table-categories th,
+.liste-categories .table-categories td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.table-categories th,
+.table-categories td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.table-categories th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.table-categories td {
+  font-size: 0.9rem;
+  color: var(--couleur-texte);
+}
+
+.table-categories .col-total {
+  text-align: right;
+}
+
+.libelle-cat,
+.montant-total {
+  font-weight: 700;
+  color: var(--couleur-noir);
+}
+
+.table-categories .btn-modifier,
+.table-utilisateurs .btn-modifier {
+  margin-top: 0;
+  height: 45px;
+}
+
+/* Formulaire « Nouvelle catégorie » */
+
+.form-categorie {
+  padding: 1.2rem;
+}
+
+.form-categorie h2 {
+  margin: 0 0 0.75rem;
+  height: auto;
+  font-size: 1.1rem;
+  color: var(--couleur-noir);
+}
+
+.form-categorie .champ {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-bottom: 0.75rem;
+}
+
+.form-categorie label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--couleur-noir);
+}
+
+.form-categorie input,
+.form-categorie select {
+  width: 100%;
+  height: 45px;
+  padding: 0 14px;
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 10px;
+  background-color: var(--couleur-surface);
+  color: var(--couleur-noir);
+  font: inherit;
+  font-size: 0.9rem;
+}
+
+.form-categorie input::placeholder {
+  color: var(--couleur-gris);
+}
+
+.form-categorie button {
+  width: 100%;
+  height: 45px;
+  margin-top: 0.25rem;
+  border-radius: 10px;
+  background-color: #46928a;
+  font-family: inherit;
+  font-weight: 500;
+}
+
+/* ---------- 6.5 Utilisateurs ---------- */
+
+/* Onglets (filtres) : boutons ou liens */
+
+.onglets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.onglet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 44px;
+  padding: 0 1.1rem;
+  background-color: var(--couleur-surface);
+  color: var(--couleur-noir);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 999px;
+  font-family: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.onglet:hover {
+  transform: none;
+}
+
+/* Onglet actif : « Utilisateurs » par défaut,
+   « Administrateurs » quand #administrateurs est la cible (ou contient la cible) */
+.onglets .onglet-users,
+.main-content:has(#administrateurs:target, #administrateurs :target)
+  .onglets
+  .onglet-admins {
+  background-color: var(--couleur-noir);
+  color: white;
+  border-color: var(--couleur-noir);
+  font-weight: 600;
+}
+
+.main-content:has(#administrateurs:target, #administrateurs :target)
+  .onglets
+  .onglet-users {
+  background-color: var(--couleur-surface);
+  color: var(--couleur-noir);
+  border-color: var(--couleur-bordure);
+  font-weight: 500;
+}
+
+.onglet:focus-visible {
+  outline: 2px solid var(--couleur-principale);
+  outline-offset: 2px;
+}
+
+.titre-onglet-administrateurs {
+  display: none;
+}
+
+.main-content h2 .icone-onglet-administrateurs {
+  display: none;
+}
+
+.main-content:has(#administrateurs:target, #administrateurs :target)
+  .titre-onglet-utilisateurs,
+.main-content:has(#administrateurs:target, #administrateurs :target)
+  .icone-onglet-utilisateurs {
+  display: none;
+}
+
+.main-content:has(#administrateurs:target, #administrateurs :target)
+  .titre-onglet-administrateurs,
+.main-content:has(#administrateurs:target, #administrateurs :target)
+  .icone-onglet-administrateurs {
+  display: inline;
+}
+
+/* Carte du tableau */
+
+.liste-utilisateurs {
+  padding: 1rem 1.2rem;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 18px;
+  overflow-x: auto;
+}
+
+.table-utilisateurs {
+  width: 100%;
+}
+
+.table-utilisateurs th,
+.table-utilisateurs td {
+  padding: 0.85rem 0.75rem;
+  vertical-align: middle;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.table-utilisateurs th {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--couleur-texte);
+}
+
+.table-utilisateurs td {
+  font-size: 0.9rem;
+  color: var(--couleur-texte);
+}
+
+/* Avatar et nom */
+
+.avatar-nom {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: var(--couleur-logo);
+  color: var(--couleur-principale);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.avatar-nom strong {
+  color: var(--couleur-noir);
+}
+
+/* Basculer entre les deux listes (sans JavaScript, avec :target)
+   - Utilisateurs : visible par défaut
+   - Administrateurs : cachée, visible quand #administrateurs est ciblé
+     (ou quand une de ses fenêtres modales est ouverte) */
+
+.liste-utilisateurs,
+.liste-administrateurs {
+  scroll-margin-top: 6rem;
+}
+
+.liste-administrateurs {
+  display: none;
+}
+
+.liste-administrateurs:target,
+.liste-administrateurs:has(:target) {
+  display: block;
+}
+
+.main-content:has(#administrateurs:target, #administrateurs :target)
+  #utilisateurs {
+  display: none;
+}
+
+.lien-nouvel-administrateur {
+  display: none;
+}
+
+.main-content:has(#administrateurs:target, #administrateurs :target)
+  .entete
+  .lien-nouvel-utilisateur {
+  display: none;
+}
+
+.main-content:has(#administrateurs:target, #administrateurs :target)
+  .entete
+  .lien-nouvel-administrateur {
+  display: inline-flex;
+}
+
+/* ---------- 6.6 Paramètres ---------- */
+
+/* Disposition en deux colonnes */
+
+.param-grille {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.param-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* Cartes */
+
+.carte-param {
+  padding: 1.4rem;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 18px;
+}
+
+.param-titre {
+  margin-bottom: 1.1rem;
+  color: var(--couleur-noir);
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+/* Résumé du profil */
+
+.profil-resume {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.profil-avatar {
+  display: grid;
+  flex: 0 0 64px;
+  width: 64px;
+  height: 64px;
+  place-items: center;
+  color: var(--couleur-principale);
+  font-size: 1.2rem;
+  font-weight: 700;
+  background-color: var(--couleur-logo);
+  border-radius: 50%;
+}
+
+.profil-infos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.profil-nom {
+  color: var(--couleur-noir);
+  font-size: 1rem;
+}
+
+.profil-role {
+  color: var(--couleur-gris);
+  font-size: 0.85rem;
+}
+
+/* Notifications (cases à cocher) */
+
+.option-notif {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0;
+  color: var(--couleur-texte);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.option-notif input {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--couleur-principale);
+  cursor: pointer;
+}
+
+.option-notif input:focus-visible {
+  outline: 2px solid var(--couleur-principale);
+  outline-offset: 2px;
+}
+
+/* Session */
+
+.session-info {
+  margin-bottom: 1rem;
+  color: var(--couleur-gris);
+  font-size: 0.9rem;
+}
+
+.session-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.session-actions form {
+  display: block;
+}
+
+/* =====================================================================
+   7. FENÊTRES MODALES (ouvertes avec :target, sans JavaScript)
+   ===================================================================== */
+
+/* Fond sombre + centrage */
+
+.modal-fond {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background-color: rgb(17 24 39 / 55%);
+  overflow-y: auto;
+}
+
+.modal-fond:target {
+  display: flex;
+}
+
+/* Zone cliquable derrière la carte : ferme la fenêtre */
+.modal-arriere {
+  position: absolute;
+  inset: 0;
+  cursor: default;
+}
+
+/* Carte de la fenêtre */
+
+.modal-carte {
+  width: 100%;
+  position: relative;
+  z-index: 1;
+  max-width: 560px;
+  max-height: calc(100vh - 2rem);
+  padding: 1.6rem;
+  overflow-y: auto;
+  background-color: var(--couleur-surface);
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgb(17 24 39 / 25%);
+  animation: modal-entree 0.2s ease-out both;
+}
+
+/* En-tête : titre + bouton fermer */
+
+.modal-entete {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+}
+
+.modal-titre {
+  margin-left: 0;
+  height: auto;
+  color: var(--couleur-noir);
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.modal-sous-titre {
+  margin-top: 0.25rem;
+  color: var(--couleur-gris);
+  font-size: 0.95rem;
+}
+
+.modal-fermer {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  color: var(--couleur-noir);
+  font-size: 1.3rem;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 12px;
+}
+
+.modal-fermer:hover {
+  background-color: var(--couleur-fond);
+}
+
+/* Champs dans la fenêtre */
+
+.modal-carte .param-ligne {
+  align-items: start;
+}
+
+.modal-carte .champ-param {
+  min-width: 0;
+}
+
+/* Tuiles de synthèse (3 par défaut, 2 avec .modal-stats-2) */
+
+.modal-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1.2rem;
+}
+
+.modal-stats-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.modal-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  padding: 0.7rem 0.8rem;
+  background-color: #f8f9fb;
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 12px;
+}
+
+.modal-stat-label {
+  color: var(--couleur-gris);
+  font-size: 0.8rem;
+}
+
+.modal-stat-valeur {
+  color: var(--couleur-noir);
+  font-size: 0.95rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Messages */
+
+.modal-note {
+  margin-bottom: 1rem;
+  color: var(--couleur-gris);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.modal-alerte,
+.modal-info {
+  margin-bottom: 1rem;
+  padding: 1rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  border-radius: 12px;
+}
+
+.modal-alerte {
+  color: #8a4b08;
+  background-color: #fdf0c3;
+}
+
+.modal-info {
+  color: #1e5a8a;
+  background-color: #e3f0fc;
+}
+
+/* Pied : actions */
+
+.modal-pied {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--couleur-bordure);
+}
+
+.modal-pied .btn-modifier,
+.modal-pied .btn-enregistrer,
+.modal-pied .btn-supprimer {
+  margin-top: 0;
+  height: 45px;
+}
+
+.modal-pied .btn-modifier:hover,
+.modal-pied .btn-enregistrer:hover,
+.modal-pied .btn-supprimer:hover {
+  transform: none;
+}
+
+/* Focus clavier */
+
+.modal-fermer:focus-visible,
+.modal-pied button:focus-visible,
+.modal-pied a:focus-visible {
+  outline: 2px solid var(--couleur-principale);
+  outline-offset: 2px;
+}
+
+/* =====================================================================
+   8. ANIMATIONS
+   ===================================================================== */
+
+@keyframes monter {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes remplir {
+  from {
+    width: 0;
+  }
+}
+
+@keyframes modal-entree {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+/* Respect de « réduire les animations » */
+@media (prefers-reduced-motion: reduce) {
+  .barre,
+  .cat-remplissage,
+  .modal-carte {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   9. RESPONSIVE
+   ===================================================================== */
+
+/* ---------- Tablette (≤ 1024px) ---------- */
+
+@media screen and (max-width: 1024px) {
+  .liste-caisses {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .info-valeur {
+    font-size: 1.25rem;
+  }
+
+  th {
+    padding: 16px 20px;
+  }
+
+  .op {
+    padding: 16px 20px;
+  }
+}
+
+@media screen and (min-width: 769px) and (max-width: 1199px) {
+  .liste-operations .operation-op {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .liste-operations .operation-op table {
+    min-width: 900px;
+  }
+}
+
+/* ---------- Mobile et petites tablettes (≤ 768px) ---------- */
+
+@media screen and (max-width: 768px) {
+  /* --- Structure générale --- */
+  body {
+    flex-direction: column;
+  }
+
+  .main-content {
+    margin-left: 0;
+    width: 100%;
+    min-width: 0;
+    min-height: auto;
+    padding: 0.75rem;
+    gap: 0.75rem;
+  }
+
+  /* --- Barre du haut : logo + compte, navigation défilante dessous --- */
+  .routeur-bloc {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    width: 100%;
+    height: auto;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+    padding: 0.75rem;
+    overflow: visible;
+    border-bottom: 1px solid var(--couleur-bordure);
+  }
+
+  .logo-container {
+    order: 1;
+    width: auto;
+    flex: 1 1 auto;
+  }
+
+  .account-section {
+    order: 2;
+    margin-top: 0;
+    padding: 4px;
+  }
+
+  .routeur-bloc nav {
+    order: 3;
+    flex: 0 0 100%;
+    min-width: 0;
+  }
+
+  .routeur-bloc nav ul {
+    flex-direction: row;
+    gap: 0.4rem;
+    margin-top: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .routeur-bloc nav ul::-webkit-scrollbar {
+    display: none;
+  }
+
+  .routeur-bloc nav li {
+    flex: 0 0 auto;
+  }
+
+  nav ul li a {
+    height: 42px;
+    margin: 0;
+    padding: 0 0.9rem;
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+
+  /* Compte : avatar seul, menu qui s'ouvre vers le bas */
+  .account-toggle {
+    width: auto;
+    padding: 4px;
+  }
+
+  .account-info {
+    display: none;
+  }
+
+  .account-menu {
+    top: calc(100% + 6px);
+    right: 0;
+    bottom: auto;
+    left: auto;
+    min-width: 200px;
+  }
+
+  /* --- En-têtes de page --- */
+  .main-content h2,
+  p.pp {
+    margin-left: 0;
+    height: auto;
+  }
+
+  .entete {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .entete > .lien-dashboard-op {
+    height: 44px;
+    padding: 0 1rem;
+  }
+
+  /* --- Boutons : pas de zoom au survol --- */
+  button:hover {
+    transform: none;
+  }
+
+  /* --- Tableau de bord --- */
+  .solde {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.6rem;
+  }
+
+  .transaction,
+  .caisse-items {
+    flex: none;
+    height: auto;
+  }
+
+  .solde .transaction {
+    padding: 0.8rem;
+  }
+
+  .info-label {
+    font-size: 0.8rem;
+  }
+
+  .info-valeur {
+    font-size: 1.15rem;
+  }
+
+  .info-sous {
+    font-size: 0.75rem;
+  }
+
+  .flux-container {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .stat,
+  .operation {
+    width: 100%;
+  }
+
+  .caisse-container,
+  .op-container {
+    padding: 12px;
+  }
+
+  /* Caisses du tableau de bord : défilement horizontal */
+  .caisse {
+    flex-direction: row;
+    gap: 0.6rem;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .caisse::-webkit-scrollbar {
+    display: none;
+  }
+
+  .caisse-items {
+    flex: 0 0 70%;
+    scroll-snap-align: start;
+  }
+
+  /* Graphiques */
+  .carte-flux,
+  .carte-categories {
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  .carte-titre {
+    font-size: 0.95rem;
+  }
+
+  .legende {
+    gap: 0.8rem;
+    font-size: 0.8rem;
+  }
+
+  .graph-paire {
+    gap: 3px;
+    height: 150px;
+  }
+
+  .barre {
+    flex-basis: 18px;
+    max-width: 18px;
+  }
+
+  .graph-jour {
+    gap: 0.5rem;
+  }
+
+  .graph-label {
+    font-size: 0.72rem;
+  }
+
+  .liste-cat {
+    gap: 0.85rem;
+  }
+
+  .cat-nom,
+  .cat-pct {
+    font-size: 0.9rem;
+  }
+
+  /* --- Tableaux transformés en cartes (tableau de bord, opérations,
+         catégories, utilisateurs) --- */
+  .operation-op {
+    display: block;
+    overflow: visible;
+  }
+
+  .operation-op table,
+  .table-categories,
+  .table-utilisateurs {
+    display: block;
+    width: 100%;
+  }
+
+  .operation-op tbody,
+  .table-categories tbody,
+  .table-utilisateurs tbody {
+    display: block;
+  }
+
+  /* La première ligne contient les titres de colonnes : on la masque */
+  .operation-op tr:first-child,
+  .table-categories tr:first-child,
+  .table-utilisateurs tr:first-child {
+    display: none;
+  }
+
+  .operation-op tr,
+  .table-categories tr,
+  .table-utilisateurs tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-bottom: 0.6rem;
+    padding: 0.8rem;
+    background-color: var(--couleur-surface);
+    border: 1px solid var(--couleur-bordure);
+    border-radius: 14px;
+  }
+
+  /* Sur le tableau de bord, la carte est déjà blanche : lignes en gris clair */
+  .op-container .operation-op tr {
+    background-color: var(--couleur-fond);
+  }
+
+  .operation-op td,
+  .table-categories td,
+  .table-utilisateurs td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.25rem 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-bottom: none;
+  }
+
+  .liste-operations .operation-op td:nth-child(n),
+  .op-container .operation-op td:nth-child(n) {
+    flex: 0 0 auto;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .operation-op td::before,
+  .table-categories td::before,
+  .table-utilisateurs td::before {
+    flex: 0 0 auto;
+    color: var(--couleur-gris);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  /* Libellés : opérations (tableau de bord + page Opérations) */
+  .operation-op td:nth-child(1)::before {
+    content: "Référence";
+  }
+  .operation-op td:nth-child(2)::before {
+    content: "Motif";
+  }
+  .operation-op td:nth-child(3)::before {
+    content: "Catégorie";
+  }
+  .operation-op td:nth-child(4)::before {
+    content: "Caisse";
+  }
+  .operation-op td:nth-child(5)::before {
+    content: "Saisi par";
+  }
+  .operation-op td:nth-child(6)::before {
+    content: "Date et heure";
+  }
+  .operation-op td:nth-child(7)::before {
+    content: "Montant";
+  }
+  .operation-op td:nth-child(8)::before {
+    content: "Statut";
+  }
+  .operation-op td:nth-child(9)::before {
+    content: "Actions";
+  }
+
+  /* Motif mis en avant */
+  .operation-op td:nth-child(2) {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .operation-op td:nth-child(8) .statut-operation {
+    flex: 1 1 auto;
+    align-items: flex-end;
+  }
+
+  /* Libellés : catégories */
+  .table-categories {
+    min-width: 0;
+  }
+  .table-categories td::before {
+    content: attr(data-label);
+  }
+
+  /* Libellés : utilisateurs (nom et actions sans libellé) */
+  .table-utilisateurs td:nth-child(2)::before {
+    content: "Email";
+  }
+  .table-utilisateurs td:nth-child(3)::before {
+    content: "Rôle";
+  }
+  .table-utilisateurs td:nth-child(4)::before {
+    content: "Statut";
+  }
+  .table-utilisateurs td:nth-child(5)::before {
+    content: "Opérations saisies";
+  }
+
+  .table-utilisateurs td:nth-child(1) {
+    justify-content: flex-start;
+  }
+
+  /* Boutons d'action pleine largeur dans les cartes */
+  .operation-op td:nth-child(9),
+  .table-categories td:last-child,
+  .table-utilisateurs td:nth-child(6) {
+    padding-top: 0.5rem;
+  }
+
+  .operation-op .btn-modifier,
+  .table-categories .btn-modifier,
+  .table-utilisateurs .btn-modifier {
+    width: 100%;
+    height: 44px;
+  }
+
+  /* Listes : plus de cadre blanc autour des cartes */
+  .liste-operations,
+  .liste-categories,
+  .liste-utilisateurs {
+    padding: 0;
+    background-color: transparent;
+    border: 0;
+    overflow: visible;
+  }
+
+  /* --- Page Opérations : filtres empilés --- */
+  .bloc-entete {
+    padding: 0 0 0.75rem;
+  }
+
+  .entete-op {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+
+  .recherche-motif {
+    flex: none;
+    width: 100%;
+    height: 46px;
+    font-size: 16px;
+  }
+
+  .footer {
+    margin-top: 0.5rem;
+  }
+
+  .pp-footer {
+    padding: 0.5rem 0;
+    font-size: 0.85rem;
+  }
+
+  /* --- Page Caisses --- */
+  .carte-caisse {
+    padding: 1rem;
+  }
+
+  .caisse-solde {
+    font-size: 1.5rem;
+  }
+
+  .carte-caisse .btn-modifier {
+    width: 100%;
+    height: 44px;
+  }
+
+  .carte-caisse-creer {
+    min-height: 72px;
+  }
+
+  /* --- Page Catégories : formulaire --- */
+  .form-categorie input,
+  .form-categorie select {
+    font-size: 16px;
+  }
+
+  /* --- Page Utilisateurs : onglets défilants --- */
+  .onglets {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .onglets::-webkit-scrollbar {
+    display: none;
+  }
+
+  .onglet {
+    flex: 0 0 auto;
+    height: 42px;
+    font-size: 0.85rem;
+  }
+
+  /* --- Page Paramètres --- */
+  .param-grille {
+    grid-template-columns: 1fr;
+  }
+
+  .carte-param {
+    padding: 1rem;
+  }
+
+  .champ-param input,
+  .champ-param select {
+    font-size: 16px;
+  }
+
+  .btn-enregistrer {
+    width: 100%;
+  }
+
+  /* --- Fenêtres modales --- */
+  .modal-fond {
+    padding: 0.5rem;
+  }
+
+  .modal-carte {
+    max-height: calc(100vh - 1rem);
+    padding: 1.2rem;
+  }
+
+  .modal-titre {
+    font-size: 1.3rem;
+  }
+
+  .modal-pied .btn-modifier,
+  .modal-pied .btn-enregistrer {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- Petit mobile (≤ 600px) ---------- */
+
+@media screen and (max-width: 600px) {
+  .liste-caisses {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------- Petits écrans (≤ 420px) ---------- */
+
+@media screen and (max-width: 420px) {
+  .param-ligne {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .modal-stats {
+    gap: 0.4rem;
+  }
+
+  .modal-stat {
+    padding: 0.6rem;
+  }
+
+  .modal-stat-valeur {
+    font-size: 0.85rem;
+  }
+
+  .modal-pied .btn-supprimer {
+    flex: 1 1 100%;
+    margin-right: 0;
+  }
+}
+
+/* ---------- Très petits écrans (≤ 380px) ---------- */
+
+@media screen and (max-width: 380px) {
+  .solde {
+    grid-template-columns: 1fr;
+  }
+
+  .caisse-items {
+    flex-basis: 85%;
+  }
+
+  .graph-paire {
+    height: 130px;
+  }
+
+  .barre {
+    flex-basis: 14px;
+    max-width: 14px;
+  }
+}
+
+/* =====================================================================
+   10. PAGE « MA CAISSE » (caisse du responsable + caisse du caissier)
+   Réutilise les cartes (.carte-param), les tuiles (.modal-stat), les badges, les
+   boutons et les couleurs de montants sont réutilisés tels quels.
+   ===================================================================== */
+
+/* ----- En-tête : plusieurs actions côte à côte ----- */
+
+.entete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.entete-actions .btn-modifier {
+  height: 3rem;
+}
+
+/* ----- Disposition : solde à gauche, informations à droite ----- */
+
+.macaisse-grille {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  align-items: stretch;
+  gap: 1rem;
+}
+
+.macaisse-grille > .carte-param {
+  min-width: 0;
+}
+
+/* ----- Carte « Solde actuel » ----- */
+
+.solde-label {
+  color: var(--couleur-gris);
+  font-size: 1.1rem;
+  font-weight: 500;
+}
+
+.solde-montant {
+  margin: 0.4rem 0 0.2rem;
+  color: var(--couleur-noir);
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.solde-sous {
+  margin-bottom: 1.2rem;
+  color: var(--couleur-gris);
+  font-size: 1rem;
+}
+
+.solde-note {
+  color: var(--couleur-gris);
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+/* Couleurs des tuiles Entrées / Sorties / En attente
+   (.modal-stat-valeur impose sa couleur : on la remplace ici) */
+.modal-stat-valeur.valeur-entree {
+  color: var(--couleur-entree);
+}
+
+.modal-stat-valeur.valeur-sortie {
+  color: var(--couleur-sortie);
+}
+
+.modal-stat-valeur.valeur-attente {
+  color: #a85a0b;
+}
+
+/* ----- Carte « Informations de la caisse » ----- */
+
+.info-liste {
+  display: flex;
+  flex-direction: column;
+}
+
+.info-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.info-ligne:last-child {
+  border-bottom: 0;
+}
+
+.info-ligne dt {
+  color: var(--couleur-gris);
+  font-size: 0.85rem;
+}
+
+.info-ligne dd {
+  color: var(--couleur-noir);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* ----- Carte « Derniers mouvements » ----- */
+
+.mouvements-defilement {
+  overflow-x: auto;
+}
+
+.table-mouvements {
+  width: 100%;
+}
+
+.table-mouvements th,
+.table-mouvements td {
+  padding: 0.8rem 0.75rem;
+  vertical-align: middle;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.table-mouvements th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.table-mouvements td {
+  color: var(--couleur-noir);
+  font-size: 0.9rem;
+}
+
+.table-mouvements .col-montant {
+  text-align: right;
+}
+
+/* Couleurs réutilisées (plus spécifiques que « .table-mouvements td ») */
+.table-mouvements .ref-op {
+  color: var(--couleur-gris);
+}
+
+.table-mouvements .montant-entree {
+  color: var(--couleur-entree);
+}
+
+.table-mouvements .montant-sortie {
+  color: var(--couleur-sortie);
+}
+
+/* ----- Bandeau d'information (bas de page) ----- */
+
+.bandeau-info {
+  padding: 1rem 1.2rem;
+  color: #1e5a8a;
+  font-size: 1rem;
+  line-height: 1.5;
+  background-color: #e3f0fc;
+  border-radius: 12px;
+}
+
+/* =====================================================================
+   RESPONSIVE : page « Ma caisse »
+   ===================================================================== */
+
+@media screen and (max-width: 768px) {
+  /* Actions de l'en-tête sur toute la largeur */
+  .entete-actions {
+    width: 100%;
+  }
+
+  .entete-actions .lien-dashboard-op,
+  .entete-actions .btn-modifier {
+    flex: 1 1 auto;
+    height: 44px;
+    padding: 0 1rem;
+  }
+
+  /* Une seule colonne */
+  .macaisse-grille {
+    grid-template-columns: 1fr;
+  }
+
+  .solde-montant {
+    font-size: 2rem;
+  }
+
+  .solde-label,
+  .solde-sous,
+  .solde-note,
+  .bandeau-info {
+    font-size: 0.95rem;
+  }
+
+  /* Derniers mouvements : tableau transformé en cartes */
+  .mouvements-defilement {
+    overflow: visible;
+  }
+
+  .table-mouvements,
+  .table-mouvements tbody {
+    display: block;
+    width: 100%;
+  }
+
+  /* La première ligne contient les titres de colonnes : on la masque */
+  .table-mouvements tr:first-child {
+    display: none;
+  }
+
+  .table-mouvements tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-bottom: 0.6rem;
+    padding: 0.8rem;
+    background-color: var(--couleur-fond);
+    border: 1px solid var(--couleur-bordure);
+    border-radius: 14px;
+  }
+
+  .table-mouvements td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.25rem 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-bottom: none;
+  }
+
+  .table-mouvements td::before {
+    flex: 0 0 auto;
+    color: var(--couleur-gris);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  .table-mouvements td:nth-child(1)::before {
+    content: "Référence";
+  }
+  .table-mouvements td:nth-child(2)::before {
+    content: "Motif";
+  }
+  .table-mouvements td:nth-child(3)::before {
+    content: "Catégorie";
+  }
+  .table-mouvements td:nth-child(4)::before {
+    content: "Date";
+  }
+  .table-mouvements td:nth-child(5)::before {
+    content: "Montant";
+  }
+  .table-mouvements td:nth-child(6)::before {
+    content: "Statut";
+  }
+
+  /* Motif mis en avant */
+  .table-mouvements td:nth-child(2) {
+    font-size: 1rem;
+    font-weight: 700;
+  }
+}
+
+@media screen and (max-width: 380px) {
+  /* Tuiles Entrées / Sorties / En attente l'une sous l'autre */
+  .macaisse-grille .modal-stats {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =====================================================================
+   11. PAGE « MES CAISSIERS » (responsable)
+   Réutilise la carte (.liste-utilisateurs), l'avatar (.avatar-nom, .avatar), les
+   badges, .caisse-code et .btn-modifier sont réutilisés tels quels.
+   ===================================================================== */
+
+/* ----- Recherche + filtre de statut ----- */
+
+.filtres-caissiers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.filtres-caissiers input,
+.filtres-caissiers select {
+  height: 45px;
+  padding: 0 14px;
+  color: var(--couleur-noir);
+  font: inherit;
+  font-size: 0.9rem;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 10px;
+}
+
+.filtres-caissiers input::placeholder {
+  color: #a3a9b5;
+}
+
+.filtres-caissiers input:focus-visible,
+.filtres-caissiers select:focus-visible {
+  outline: 2px solid var(--couleur-principale);
+  outline-offset: 1px;
+}
+
+.recherche-caissier {
+  flex: 1 1 16rem;
+}
+
+.filtre-statut {
+  flex: 0 0 auto;
+  min-width: 12rem;
+}
+
+/* ----- Tableau ----- */
+
+.table-caissiers {
+  width: 100%;
+}
+
+.table-caissiers th,
+.table-caissiers td {
+  padding: 0.85rem 0.75rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.table-caissiers th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.table-caissiers td {
+  color: var(--couleur-noir);
+  font-size: 0.9rem;
+}
+
+/* Colonnes chiffrées alignées à droite */
+.table-caissiers .col-nombre {
+  text-align: right;
+}
+
+.table-caissiers .montant-solde {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* Couleurs réutilisées (plus spécifiques que « .table-caissiers td ») */
+.table-caissiers .valeur-entree {
+  color: var(--couleur-entree);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.table-caissiers .valeur-sortie {
+  color: var(--couleur-sortie);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Cellule « Caissier » : avatar + nom + email */
+.table-caissiers td:first-child {
+  white-space: nowrap;
+}
+
+.caissier-infos {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.caissier-email {
+  color: var(--couleur-gris);
+  font-size: 0.85rem;
+}
+
+/* Cellule « Caisse » : nom + code (.caisse-code existe déjà) */
+.cellule-double {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Bouton « Voir le détail » */
+.table-caissiers .btn-modifier {
+  margin-top: 0;
+  height: 45px;
+  white-space: nowrap;
+}
+
+/* =====================================================================
+   RESPONSIVE : page « Mes caissiers »
+   ===================================================================== */
+
+@media screen and (max-width: 768px) {
+  /* Filtres empilés */
+  .filtres-caissiers {
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .recherche-caissier,
+  .filtre-statut {
+    flex: none;
+    width: 100%;
+    font-size: 16px;
+  }
+
+  /* Tableau transformé en cartes */
+  .table-caissiers,
+  .table-caissiers tbody {
+    display: block;
+    width: 100%;
+  }
+
+  /* La première ligne contient les titres de colonnes : on la masque */
+  .table-caissiers tr:first-child {
+    display: none;
+  }
+
+  .table-caissiers tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-bottom: 0.6rem;
+    padding: 0.8rem;
+    background-color: var(--couleur-surface);
+    border: 1px solid var(--couleur-bordure);
+    border-radius: 14px;
+  }
+
+  .table-caissiers td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.25rem 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-bottom: none;
+  }
+
+  .table-caissiers td::before {
+    flex: 0 0 auto;
+    color: var(--couleur-gris);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    text-align: left;
+  }
+
+  /* Libellés (caissier et actions sans libellé) */
+  .table-caissiers td:nth-child(2)::before {
+    content: "Caisse";
+  }
+  .table-caissiers td:nth-child(3)::before {
+    content: "Solde";
+  }
+  .table-caissiers td:nth-child(4)::before {
+    content: "Entrées";
+  }
+  .table-caissiers td:nth-child(5)::before {
+    content: "Sorties";
+  }
+  .table-caissiers td:nth-child(6)::before {
+    content: "En attente";
+  }
+  .table-caissiers td:nth-child(7)::before {
+    content: "Statut";
+  }
+
+  .table-caissiers td:first-child {
+    justify-content: flex-start;
+    white-space: normal;
+  }
+
+  /* Le nom de la caisse se range à droite avec son code dessous */
+  .cellule-double {
+    align-items: flex-end;
+  }
+
+  /* Bouton pleine largeur dans la carte */
+  .table-caissiers td:last-child {
+    padding-top: 0.5rem;
+  }
+
+  .table-caissiers .btn-modifier {
+    width: 100%;
+    height: 44px;
+  }
+}
+
+/* =====================================================================
+   12. FENÊTRE « DÉTAIL D'UN CAISSIER » (page Mes caissiers)
+   Réutilise .modal-*, .profil-*, .table-mouvements, les badges et les
+   boutons existants. Les boutons Valider / Rejeter (.cellule-actions,
+   .btn-enregistrer, .btn-rejeter) servent aussi dans la page Opérations.
+   ===================================================================== */
+
+/* Fenêtre plus large */
+.modal-carte.modal-large {
+  max-width: 940px;
+}
+
+.modal-carte.modal-detail-caisse {
+  width: 80vw;
+  max-width: 80vw;
+}
+
+.modal-detail-caisse .mouvements-defilement {
+  overflow-x: visible;
+}
+
+.modal-detail-caisse .table-mouvements {
+  table-layout: fixed;
+}
+
+.modal-detail-caisse .table-mouvements th,
+.modal-detail-caisse .table-mouvements td {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* ----- En-tête : profil à gauche, fermer + statut à droite ----- */
+
+.modal-profil .profil-resume {
+  margin-bottom: 0;
+}
+
+.modal-profil .profil-nom {
+  font-size: 1.3rem;
+  font-weight: 700;
+}
+
+.modal-profil-droite {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+/* ----- Ligne d'informations (caisse, rôle, dernière saisie, création) ----- */
+
+.detail-infos {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+  margin-bottom: 1.2rem;
+  padding: 0.9rem 0;
+  border-top: 1px solid var(--couleur-bordure);
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.detail-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.detail-info dt {
+  color: var(--couleur-gris);
+  font-size: 0.85rem;
+}
+
+.detail-info dd {
+  color: var(--couleur-noir);
+  font-size: 0.9rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* ----- Tuiles : 4 colonnes + ligne de précision ----- */
+
+.modal-stats-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.modal-stats-4 .modal-stat-valeur {
+  font-size: 1.1rem;
+}
+
+.modal-stat-sous {
+  color: var(--couleur-gris);
+  font-size: 0.8rem;
+}
+
+/* ----- Opérations récentes ----- */
+
+.detail-titre {
+  margin-bottom: 0.4rem;
+  color: var(--couleur-noir);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Valider / Rejeter */
+.cellule-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.table-mouvements .btn-enregistrer,
+.operation-op .btn-enregistrer {
+  margin-top: 0;
+}
+
+.btn-rejeter {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 45px;
+  padding: 0 1.3rem;
+  color: var(--couleur-sortie);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-sortie);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.btn-rejeter:hover {
+  background-color: #fdecef;
+}
+
+.cellule-actions button:hover {
+  transform: none;
+}
+
+/* =====================================================================
+   RESPONSIVE : fenêtre « Détail d'un caissier »
+   ===================================================================== */
+
+@media screen and (max-width: 768px) {
+  .detail-infos,
+  .modal-stats-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  /* Actions : sous les infos de l'opération, pleine largeur */
+  .table-mouvements td:nth-child(7) {
+    padding-top: 0.5rem;
+  }
+
+  .table-mouvements td:empty,
+  .operation-op td:empty {
+    display: none;
+  }
+
+  .cellule-actions {
+    width: 100%;
+  }
+
+  .cellule-actions > * {
+    flex: 1;
+  }
+}
+
+@media screen and (max-width: 420px) {
+  .detail-infos {
+    grid-template-columns: 1fr;
+  }
+
+  .modal-stats-4 .modal-stat-valeur {
+    font-size: 0.95rem;
+  }
+}
+
+/* =====================================================================
+   13. TABLEAU DE BORD : « MES CAISSIERS » + « MA CAISSE »
+   Réutilise .caisse-container, .caisse, .caisse-items, .avatar-nom,
+   .avatar, .caissier-infos, .caisse-code, .info-valeur, .info-liste et
+   les badges.
+   ===================================================================== */
+
+/* Deux cartes côte à côte : les caissiers (large) + infos de ma propre caisse */
+
+.caisses-dashboard {
+  display: grid;
+  grid-template-columns: 1.7fr 1fr;
+  align-items: stretch;
+  gap: 1rem;
+}
+
+.caisses-dashboard > .caisse-container {
+  min-width: 0;
+  padding: 1.2rem;
+  border-width: 1px;
+  border-radius: 18px;
+}
+
+.caisses-titre {
+  margin-bottom: 0.9rem;
+  color: var(--couleur-noir);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* Tuile : avatar + nom + caisse, solde, badge */
+
+.caisse-tuile {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 0.5rem;
+  min-width: 0;
+  height: auto;
+  padding: 1rem;
+  border-width: 1px;
+  border-radius: 14px;
+}
+
+/* Carte « Ma caisse » : informations de ma propre caisse */
+
+.carte-ma-caisse .carte-titre {
+  margin-bottom: 0.6rem;
+}
+
+.carte-ma-caisse .info-ligne {
+  padding: 0.5rem 0;
+}
+
+/* Couleurs des montants (.info-ligne dd impose sa couleur) */
+.carte-ma-caisse .valeur-entree {
+  color: var(--couleur-entree);
+}
+
+.carte-ma-caisse .valeur-sortie {
+  color: var(--couleur-sortie);
+}
+
+.carte-ma-caisse .valeur-attente {
+  color: #a85a0b;
+}
+
+/* =====================================================================
+   RESPONSIVE : tableau de bord (caisses)
+   ===================================================================== */
+
+@media screen and (max-width: 1024px) {
+  .caisses-dashboard {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .caisses-dashboard {
+    gap: 0.75rem;
+  }
+
+  .caisses-dashboard > .caisse-container {
+    padding: 12px;
+  }
+
+  .caisses-titre {
+    font-size: 1.1rem;
+  }
+}
+
+/* =====================================================================
+   14. TABLEAU DE BORD (ADMIN) : « VOIR PLUS DE CAISSES »
+       + RÉSUMÉ ENTRÉES / SORTIES / À VALIDER DE CHAQUE CAISSE
+   Réutilise .caisse-container, .caisse-items, .caisse-nom, .caisse-code
+   et .info-valeur.
+   ===================================================================== */
+
+/* Titre de la section à gauche, lien à droite */
+
+.titre-avec-lien {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.lien-voir-plus {
+  color: var(--couleur-principale);
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.lien-voir-plus:hover,
+.lien-voir-plus:focus-visible {
+  text-decoration: underline;
+}
+
+/* Les cartes de caisse grandissent avec le résumé */
+
+.caisse-container > .caisse {
+  min-width: 0;
+  align-items: stretch;
+}
+
+.caisse .caisse-items {
+  height: auto;
+  min-width: 0;
+}
+
+.caisse .info-carte {
+  width: 100%;
+  min-width: 0;
+}
+
+/* Résumé : entrées, sorties, à valider */
+
+.caisse-resume {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.6rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--couleur-bordure);
+}
+
+.resume-ligne {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.85rem;
+}
+
+.resume-ligne dt {
+  color: var(--couleur-gris);
+}
+
+/* La couleur vient de .valeur-entree / .valeur-sortie / .valeur-attente */
+.resume-ligne dd {
+  max-width: 68%;
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* =====================================================================
+   15. PAGE CAISSES : BOUTONS « MODIFIER » + « VOIR LE DÉTAIL »
+   La fenêtre « Détail de la caisse » réutilise la section 12
+   (.modal-large, .modal-profil, .detail-infos, .modal-stats-4,
+   .table-mouvements, .cellule-actions, .btn-rejeter).
+   ===================================================================== */
+
+/* Les deux boutons côte à côte, dans la carte de la caisse */
+.actions-caisse {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.actions-caisse .btn-modifier {
+  min-width: 0;
+  margin-top: 0;
+}
+
+/* Mobile : les deux boutons se partagent la largeur de la carte */
+@media screen and (max-width: 768px) {
+  .actions-caisse {
+    width: 100%;
+  }
+
+  .actions-caisse .btn-modifier {
+    flex: 1;
+  }
+}
+
+/* =====================================================================
+   16. AJOUTS : BOUTON « SUPPRIMER » DANS LES TABLEAUX
+       + SECTION « AFFECTATION » DE LA FENÊTRE « CRÉER UNE CAISSE »
+   (Section ajoutée : rien de ce qui précède n'a été modifié.)
+   ===================================================================== */
+
+/* ----- Bouton « Supprimer » à côté de « Modifier » ----- */
+
+/* Le formulaire ne crée pas de bloc : le bouton reste sur la même ligne */
+.form-suppr {
+  display: contents;
+}
+
+.btn-supprimer-ligne {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  height: 45px;
+  margin-top: 0;
+  margin-left: 0.4rem;
+  padding: 0 1.1rem;
+  color: var(--couleur-sortie);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-sortie);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.btn-supprimer-ligne:hover:not(:disabled) {
+  background-color: #fdecef;
+  transform: none;
+  opacity: 1;
+}
+
+.btn-supprimer-ligne:focus-visible {
+  outline: 2px solid var(--couleur-principale);
+  outline-offset: 2px;
+}
+
+/* Désactivé tant que des éléments sont liés (comme dans la fenêtre « Modifier ») */
+.btn-supprimer-ligne:disabled {
+  color: #c97a8e;
+  border-color: #d8a3b1;
+  opacity: 0.8;
+  cursor: not-allowed;
+}
+
+/* ----- Section « Affectation » (fenêtre « Créer une caisse ») ----- */
+
+.section-affectation {
+  margin-top: 0.4rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--couleur-bordure);
+}
+
+.titre-section-modal {
+  margin-bottom: 0.8rem;
+  color: var(--couleur-noir);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* ----- Responsive ----- */
+
+@media screen and (max-width: 768px) {
+  /* « Modifier » et « Supprimer » se partagent la largeur de la carte */
+  .table-categories td:last-child .btn-modifier,
+  .table-utilisateurs td:nth-child(6) .btn-modifier,
+  .table-utilisateurs td:nth-child(6) .btn-supprimer-ligne {
+    flex: 1 1 0;
+    width: auto;
+    height: 44px;
+    margin-left: 0;
+  }
+}
+
+/* ----- Catégories : « Modifier » dans la colonne « Actions » ----- */
+
+.table-categories .col-total {
+  padding-right: 2rem;
+}
+
+.table-categories th:last-child,
+.table-categories td:last-child {
+  padding-left: 1.5rem;
+  white-space: nowrap;
+}
+
+.table-categories td:last-child .btn-modifier {
+  vertical-align: middle;
+}
+
+.liste-categories .table-categories td.montant-total {
+  white-space: nowrap;
+}
+
+.liste-categories .table-categories td,
+.liste-categories .table-categories th {
+  min-width: 0;
+}
+
+.liste-categories .table-categories td:last-child .btn-modifier {
+  width: auto;
+  min-width: max-content;
+  max-width: none;
+  height: auto;
+  min-height: 45px;
+  padding: 0.55rem 0.45rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: normal;
+}
+
+.formulaire-nouvel-admin,
+.formulaire-demande-transfert {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1.5rem;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.045);
+}
+
+.historique-transferts {
+  margin-top: 2rem;
+}
+
+.modal-historique-transferts {
+  position: fixed;
+  inset: 50% auto auto 50%;
+  margin: 0;
+  translate: -50% -50%;
+  width: min(96vw, 1500px);
+  max-width: 1500px;
+  max-height: 90vh;
+  padding: 1.5rem;
+  overflow: auto;
+  color: var(--couleur-texte);
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 18px;
+}
+
+.modal-historique-transferts::backdrop {
+  background: rgba(15, 23, 42, 0.6);
+}
+
+.modal-historique-transferts-entete {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.modal-historique-transferts-entete h2 {
+  margin: 0;
+}
+
+.filtres-transferts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: end;
+  margin-bottom: 1.2rem;
+  padding: 1.2rem;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 16px;
+}
+
+.filtres-transferts .champ-param {
+  min-width: 0;
+  margin: 0;
+}
+
+.filtres-transferts input,
+.filtres-transferts select {
+  width: 100%;
+  min-height: 44px;
+}
+
+.actions-filtres-transferts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.actions-filtres-transferts .btn-enregistrer,
+.actions-filtres-transferts .btn-modifier {
+  min-height: 44px;
+}
+
+.table-transferts-wrapper {
+  overflow-x: auto;
+  background-color: var(--couleur-surface);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 16px;
+}
+
+.table-transferts {
+  width: 100%;
+  min-width: 1120px;
+  border-collapse: collapse;
+}
+
+.table-transferts th,
+.table-transferts td {
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--couleur-bordure);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table-transferts th {
+  color: var(--couleur-gris);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.table-transferts td {
+  color: var(--couleur-texte);
+  font-size: 0.9rem;
+}
+
+.table-transferts .montant-transfert {
+  color: var(--couleur-noir);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.table-transferts .montant-transfert.montant-entree {
+  color: var(--couleur-entree);
+}
+
+.table-transferts .montant-transfert.montant-sortie {
+  color: var(--couleur-sortie);
+}
+
+.table-transferts .aucun-transfert {
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.erreur-filtre-transfert {
+  margin: 0 0 0.75rem;
+  color: var(--couleur-sortie);
+}
+
+.pagination-transferts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  margin-top: 1rem;
+}
+
+.pagination-transferts p {
+  margin: 0;
+  color: var(--couleur-gris);
+}
+
+.pagination-transferts nav {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.pagination-transferts nav .btn-modifier {
+  min-height: 40px;
+  margin: 0;
+}
+
+@media screen and (max-width: 768px) {
+  .formulaire-nouvel-admin,
+  .formulaire-demande-transfert {
+    padding: 1rem;
+  }
+
+  .filtres-transferts {
+    grid-template-columns: 1fr;
+    padding: 1rem;
+  }
+
+  .modal-historique-transferts {
+    width: 96vw;
+    max-height: 94vh;
+    padding: 1rem;
+  }
+
+  .actions-filtres-transferts {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .table-transferts-wrapper {
+    overflow: visible;
+    background: transparent;
+    border: 0;
+  }
+
+  .table-transferts,
+  .table-transferts tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .table-transferts thead {
+    display: none;
+  }
+
+  .table-transferts tr {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    margin-bottom: 0.6rem;
+    padding: 0.8rem;
+    background-color: var(--couleur-surface);
+    border: 1px solid var(--couleur-bordure);
+    border-radius: 14px;
+  }
+
+  .table-transferts td {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1rem;
+    padding: 0.25rem 0;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    border-bottom: 0;
+  }
+
+  .table-transferts td::before {
+    flex: 0 0 auto;
+    color: var(--couleur-gris);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-align: left;
+    text-transform: uppercase;
+    content: attr(data-label);
+  }
+
+  .table-transferts .aucun-transfert {
+    display: block;
+    text-align: center;
+  }
+
+  .table-transferts .aucun-transfert::before {
+    content: none;
+  }
+
+  .pagination-transferts {
+    align-items: stretch;
+  }
+
+  .pagination-transferts nav {
+    justify-content: space-between;
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .table-categories td:last-child {
+    padding-left: 0;
+    white-space: normal;
+  }
+
+  .table-categories .col-total {
+    padding-right: 0;
+  }
+}
+
+.liste-operations .operation-op th:first-child,
+.liste-operations .operation-op td.ref-op {
+  white-space: nowrap;
+}

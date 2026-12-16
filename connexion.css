@@ -1,0 +1,261 @@
+* {
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+:root {
+  --couleur-principale: #0d756c;
+  --couleur-logo: #cbfaf0;
+  --couleur-titre: #0a3d38;
+  --couleur-texte: #4b6a67;
+}
+
+@font-face {
+  font-family: "Montserrat";
+  src:
+    url("caissepro/asset/font/Montserrat.woff") format("woff"),
+    url("caissepro/asset/font/Montserrat.ttf") format("truetype"),
+    url("caissepro/asset/font/Montserrat.otf") format("opentype");
+  font-display: swap;
+}
+
+input,
+button {
+  font: inherit;
+}
+
+body {
+  font-family: "Montserrat", sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Icône afficher/masquer le mot de passe ---------- */
+
+.champ-password {
+  position: relative;
+  width: 100%;
+}
+
+.icone-password {
+  position: absolute;
+  right: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  cursor: pointer;
+  color: #777;
+}
+
+.icone-password:hover,
+.icone-password:focus-visible {
+  color: var(--couleur-principale);
+}
+
+.icone-password:focus-visible {
+  outline: 2px solid var(--couleur-logo);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* Évite que le texte passe sous l'icône */
+.champ-password input {
+  padding-right: 3rem;
+}
+
+/* ---------- Mise en page ---------- */
+
+.main-bloc {
+  background-color: white;
+  height: 100vh;
+  display: flex;
+  width: 100%;
+}
+
+.hero {
+  background-color: var(--couleur-principale);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 4rem;
+  border-radius: 0 0 50% 0;
+}
+
+.logo {
+  height: 30px;
+  width: 30px;
+  border-radius: 7px;
+  flex: 0 0 30px;
+  object-fit: contain;
+}
+
+.logo-container {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 8px;
+  margin-bottom: 1rem;
+}
+
+.logo-container h3 {
+  color: white;
+}
+
+.hero-text {
+  color: var(--couleur-logo);
+}
+
+.hero-text h1 {
+  font-size: 2.8rem;
+  margin-bottom: 1rem;
+  color: white;
+  width: 75%;
+}
+
+.hero-text p {
+  width: 55%;
+}
+
+/* ---------- Formulaire ---------- */
+
+.form-container {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40%;
+}
+
+form {
+  padding: 10%;
+  min-height: 70vh;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  width: 100%;
+}
+
+form p {
+  margin-bottom: 2rem;
+}
+
+.champ {
+  display: flex;
+  width: 100%;
+  padding: 0.5rem;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.champ label {
+  color: var(--couleur-principale);
+  font-weight: bold;
+}
+
+.champ input {
+  border-radius: 10px;
+  padding: 1rem;
+  border: 1px solid var(--couleur-principale);
+  width: 100%;
+}
+
+.champ input:focus {
+  outline: 2px solid var(--couleur-logo);
+  outline-offset: 2px;
+  color: var(--couleur-principale);
+  font-weight: bold;
+}
+
+form button {
+  width: 50%;
+  border-radius: 20px;
+  padding: 1rem;
+  background-color: var(--couleur-principale);
+  color: white;
+  border: none;
+  cursor: pointer;
+  margin: 2rem auto 0 auto;
+}
+
+form button:hover {
+  transform: scale(1.07);
+  opacity: 0.9;
+}
+
+form button:focus-visible {
+  outline: 3px solid var(--couleur-logo);
+  outline-offset: 3px;
+}
+
+.contact-admin {
+  width: 100%;
+  margin: 0.75rem 0 0;
+  color: red;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  text-align: center;
+  font-style: italic;
+}
+
+.hero {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.form-container {
+  flex: 0 0 40%;
+  width: 40%;
+  min-width: 0;
+}
+
+.titre-form {
+  width: 100%;
+  margin: 2rem 0 0 0;
+  text-align: center;
+}
+
+.titre-form h1 {
+  text-align: center;
+  color: var(--couleur-titre);
+  font-size: 2.3rem;
+  font-weight: 700;
+  line-height: 1.2;
+  margin-bottom: 0.5rem;
+}
+
+.titre-form p {
+  color: var(--couleur-texte);
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+/* ---------- Responsive ---------- */
+
+@media screen and (max-width: 768px) {
+  .main-bloc {
+    flex-direction: column;
+    height: auto;
+    min-height: 100vh;
+  }
+  .form-container {
+    width: 100%;
+  }
+}
+
+@media screen and (max-width: 480px) {
+  form {
+    margin-top: 3rem;
+  }
+  .hero-text h1 {
+    font-size: 1.4rem;
+    width: 95%;
+  }
+  .hero-text p {
+    width: 95%;
+  }
+  body {
+    overflow-x: hidden;
+  }
+}
