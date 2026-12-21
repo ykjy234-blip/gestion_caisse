@@ -1575,7 +1575,7 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
             return 0;
         }
         $entier = filter_var($valeur, FILTER_VALIDATE_INT);
-        return $entier === false ? null : $entier;
+        return $entier === false || $entier > 2147483647 ? null : $entier;
     };
 
     $montant = $normaliserEntier($montant);
@@ -1807,7 +1807,7 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
             return 0;
         }
         $entier = filter_var($valeur, FILTER_VALIDATE_INT);
-        return $entier === false ? null : $entier;
+        return $entier === false || $entier > 2147483647 ? null : $entier;
     };
 
     $idCaisseSource = $normaliserEntier($idCaisseSource);
