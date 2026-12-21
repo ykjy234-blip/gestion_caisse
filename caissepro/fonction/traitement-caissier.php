@@ -64,10 +64,10 @@ try {
             $_SESSION['message_succes'] = 'Profil modifié avec succès.';
             break;
         case 'modifier_mot_de_passe':
-            // Vérifie localement la confirmation avant toute modification du mot de passe.
-            if (($_POST['mdp_nouveau'] ?? '') !== ($_POST['mdp_confirmation'] ?? '')) {
-                throw new InvalidArgumentException('La confirmation du mot de passe ne correspond pas.');
-            }
+            verifierConfirmationMotDePasse(
+                $_POST['mdp_nouveau'] ?? '',
+                $_POST['mdp_confirmation'] ?? ''
+            );
             // Utilise l'identifiant de session pour modifier uniquement le mot de passe du caissier concerné.
             modifierMotDePasseCaissier(
                 (int) $_SESSION['id'],

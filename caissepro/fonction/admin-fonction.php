@@ -953,6 +953,26 @@ function normaliserStatut($statut) {
     return $statut === 'inactif' ? 'Inactif' : 'Actif';
 }
 
+function validerPolitiqueMotDePasse($motDePasse) {
+    if (!is_string($motDePasse) || mb_strlen($motDePasse, 'UTF-8') < 12) {
+        throw new InvalidArgumentException('Le mot de passe doit contenir au moins 12 caractères.');
+    }
+}
+
+function verifierConfirmationMotDePasse($nouveauMotDePasse, $confirmationMotDePasse) {
+    if (!is_string($nouveauMotDePasse)
+        || !is_string($confirmationMotDePasse)
+        || $nouveauMotDePasse !== $confirmationMotDePasse) {
+        throw new InvalidArgumentException('La confirmation du mot de passe ne correspond pas.');
+    }
+}
+
+function renouvelerSessionApresChangementMotDePasse() {
+    session_regenerate_id(true);
+    $_SESSION['must_change_password'] = false;
+    unset($_SESSION['admin_csrf_token'], $_SESSION['csrf_token']);
+}
+
 // Génère la référence suivante en reprenant le préfixe et le format de la première caisse.
 function genererReferenceCaisse() {
     global $connexion;
@@ -1361,9 +1381,10 @@ function creerUtilisateur($role, $nom, $prenom, $email, $motDePasse, $statut = '
     $nom = trim((string) $nom);
     $prenom = trim((string) $prenom);
     $email = strtolower(trim((string) $email));
-    if ($nom === '' || $prenom === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen((string) $motDePasse) < 6) {
+    if ($nom === '' || $prenom === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new InvalidArgumentException('Informations utilisateur ou mot de passe invalides.');
     }
+    validerPolitiqueMotDePasse($motDePasse);
 
     $hash = password_hash((string) $motDePasse, PASSWORD_DEFAULT);
     $table = $roles[$role];
@@ -1404,9 +1425,7 @@ function modifierUtilisateur($role, $id, $nom, $prenom, $email, $statut, $nouvea
     $table = $role;
     $cle = $roles[$role];
     if ($nouveauMotDePasse !== '') {
-        if (strlen($nouveauMotDePasse) < 6) {
-            throw new InvalidArgumentException('Le nouveau mot de passe doit contenir au moins 6 caractères.');
-        }
+        validerPolitiqueMotDePasse($nouveauMotDePasse);
         $req = $connexion->prepare("SELECT mot_de_passe FROM `$table` WHERE `$cle` = ?");
         $req->execute([(int) $id]);
         $hashActuel = $req->fetchColumn();
@@ -2338,9 +2357,7 @@ function modifierMotDePasseAdministrateur($idAdmin, $ancienMotDePasse, $nouveauM
     if (!password_verify((string) $ancienMotDePasse, (string) $hash)) {
         throw new RuntimeException('Le mot de passe actuel est incorrect.');
     }
-    if (strlen((string) $nouveauMotDePasse) < 6) {
-        throw new InvalidArgumentException('Le nouveau mot de passe doit contenir au moins 6 caractères.');
-    }
+    validerPolitiqueMotDePasse($nouveauMotDePasse);
     if (password_verify((string) $nouveauMotDePasse, (string) $hash)) {
         throw new InvalidArgumentException('Le nouveau mot de passe doit être différent du mot de passe actuel.');
     }
@@ -2353,7 +2370,7 @@ function modifierMotDePasseAdministrateur($idAdmin, $ancienMotDePasse, $nouveauM
     );
     $ok = $req->execute([$nouveauHash, (int) $idAdmin]);
     if ($ok) {
-        $_SESSION['must_change_password'] = false;
+        renouvelerSessionApresChangementMotDePasse();
     }
     return $ok;
 }

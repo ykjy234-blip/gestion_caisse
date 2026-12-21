@@ -192,9 +192,7 @@ function modifierMotDePasseCaissier($idCaissier, $motDePasseActuel, $nouveauMotD
     if ($hash === false || !password_verify((string) $motDePasseActuel, $hash)) {
         throw new RuntimeException('Le mot de passe actuel est incorrect.');
     }
-    if (strlen((string) $nouveauMotDePasse) < 8) {
-        throw new InvalidArgumentException('Le nouveau mot de passe doit contenir au moins 8 caractères.');
-    }
+    validerPolitiqueMotDePasse($nouveauMotDePasse);
     if (password_verify((string) $nouveauMotDePasse, (string) $hash)) {
         throw new InvalidArgumentException('Le nouveau mot de passe doit être différent du mot de passe actuel.');
     }
@@ -203,8 +201,10 @@ function modifierMotDePasseCaissier($idCaissier, $motDePasseActuel, $nouveauMotD
          SET mot_de_passe = ?, must_change_password = 0
          WHERE id_caissier = ?"
     );
-    $req->execute([password_hash((string) $nouveauMotDePasse, PASSWORD_DEFAULT), (int) $idCaissier]);
-    $_SESSION['must_change_password'] = false;
+    if (!$req->execute([password_hash((string) $nouveauMotDePasse, PASSWORD_DEFAULT), (int) $idCaissier])) {
+        throw new RuntimeException('Impossible de modifier le mot de passe.');
+    }
+    renouvelerSessionApresChangementMotDePasse();
 }
 
 function obtenirOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $typeFlux = '', $statut = '', $dateDebut = '', $dateFin = '') {

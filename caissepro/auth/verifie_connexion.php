@@ -25,7 +25,7 @@ $tableUtilisateur = $tablesUtilisateur[$roleUtilisateur]['table'];
 $cleUtilisateur = $tablesUtilisateur[$roleUtilisateur]['cle'];
 // Vérifie en base le statut et l'état du compte connecté après chaque chargement protégé.
 $reqUtilisateur = $connexion->prepare(
-    "SELECT nom, prenom, email, statut, etat
+    "SELECT *
      FROM `$tableUtilisateur`
      WHERE `$cleUtilisateur` = ?"
 );
@@ -45,3 +45,24 @@ if (!$utilisateurConnecte
 $_SESSION['nom'] = $utilisateurConnecte['nom'];
 $_SESSION['prenom'] = $utilisateurConnecte['prenom'];
 $_SESSION['email'] = $utilisateurConnecte['email'];
+$_SESSION['must_change_password'] = (int) ($utilisateurConnecte['must_change_password'] ?? 0) === 1;
+
+if (!empty($_SESSION['must_change_password'])) {
+    $pageDemandee = $_GET['page'] ?? '';
+    $actionDemandee = $_POST['action'] ?? '';
+    $accesAutorise = is_string($pageDemandee)
+        && $pageDemandee === 'parametre'
+        && (
+            ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+            || (
+                ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+                && is_string($actionDemandee)
+                && $actionDemandee === 'modifier_mot_de_passe'
+            )
+        );
+
+    if (!$accesAutorise) {
+        header('Location: ' . caisseproUrl('pages/' . $roleUtilisateur . '/index.php?page=parametre'));
+        exit;
+    }
+}

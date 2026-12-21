@@ -1,10 +1,12 @@
 <?php
 $preferences = $preferencesResponsable;
 $nombreAttente = obtenirResumeResponsable((int) $_SESSION['id']);
+$changementObligatoire = !empty($_SESSION['must_change_password']);
 ?>
 <div class="entete"><div><h2><i class="fa-solid fa-gear" aria-hidden="true"></i> Paramètres</h2><p class="pp">Profil, sécurité et préférences</p></div></div>
 <div class="param-grille">
   <div class="param-col">
+    <?php if (!$changementObligatoire): ?>
     <section class="carte-param" aria-labelledby="titre-profil">
       <h3 class="param-titre" id="titre-profil"><i class="fa-solid fa-user" aria-hidden="true"></i> Profil</h3>
       <div class="profil-resume"><span class="profil-avatar" aria-hidden="true"><?= htmlspecialchars($initiale) ?></span><div class="profil-infos"><strong class="profil-nom"><?= htmlspecialchars($_SESSION['nom'] . ' ' . $_SESSION['prenom']) ?></strong><span class="profil-role">Rôle : responsable</span></div></div>
@@ -16,19 +18,21 @@ $nombreAttente = obtenirResumeResponsable((int) $_SESSION['id']);
         <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
       </form>
     </section>
+    <?php endif; ?>
     <section class="carte-param" aria-labelledby="titre-mdp">
       <h3 class="param-titre" id="titre-mdp"><i class="fa-solid fa-lock" aria-hidden="true"></i> Mot de passe</h3>
       <form action="" method="post">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
         <input type="hidden" name="action" value="modifier_mot_de_passe">
         <div class="champ-param"><label for="mdp-actuel">Mot de passe actuel</label><div class="champ-password"><input type="password" id="mdp-actuel" name="mdp_actuel" autocomplete="current-password" required><span class="icone-password" onclick="voirPassword(this)"><i class="fa-solid fa-eye"></i></span></div></div>
-        <div class="champ-param"><label for="mdp-nouveau">Nouveau mot de passe</label><div class="champ-password"><input type="password" id="mdp-nouveau" name="mdp_nouveau" autocomplete="new-password" minlength="8" required><span class="icone-password" onclick="voirPassword(this)"><i class="fa-solid fa-eye"></i></span></div></div>
-        <div class="champ-param"><label for="mdp-confirmation">Confirmer le mot de passe</label><div class="champ-password"><input type="password" id="mdp-confirmation" name="mdp_confirmation" autocomplete="new-password" minlength="8" required><span class="icone-password" onclick="voirPassword(this)"><i class="fa-solid fa-eye"></i></span></div></div>
+        <div class="champ-param"><label for="mdp-nouveau">Nouveau mot de passe</label><div class="champ-password"><input type="password" id="mdp-nouveau" name="mdp_nouveau" autocomplete="new-password" minlength="12" required><span class="icone-password" onclick="voirPassword(this)"><i class="fa-solid fa-eye"></i></span></div></div>
+        <div class="champ-param"><label for="mdp-confirmation">Confirmer le mot de passe</label><div class="champ-password"><input type="password" id="mdp-confirmation" name="mdp_confirmation" autocomplete="new-password" minlength="12" required><span class="icone-password" onclick="voirPassword(this)"><i class="fa-solid fa-eye"></i></span></div></div>
         <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
       </form>
     </section>
   </div>
   <div class="param-col">
+    <?php if (!$changementObligatoire): ?>
     <section class="carte-param" aria-labelledby="titre-pref">
       <h3 class="param-titre" id="titre-pref"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Préférences</h3>
       <form action="" method="post">
@@ -52,6 +56,7 @@ $nombreAttente = obtenirResumeResponsable((int) $_SESSION['id']);
         <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
       </form>
     </section>
+    <?php endif; ?>
     <section class="carte-param" aria-labelledby="titre-session">
       <h3 class="param-titre" id="titre-session"><i class="fa-solid fa-clock" aria-hidden="true"></i> Session</h3>
       <p class="session-info"><?= (int) $nombreAttente['en_attente'] ?> opération(s) actuellement en attente de validation.</p>

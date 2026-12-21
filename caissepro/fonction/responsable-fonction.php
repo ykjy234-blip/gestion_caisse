@@ -175,9 +175,7 @@ function modifierMotDePasseResponsable($idResponsable, $motDePasseActuel, $nouve
     if ($hash === false || !password_verify((string) $motDePasseActuel, $hash)) {
         throw new RuntimeException('Le mot de passe actuel est incorrect.');
     }
-    if (strlen((string) $nouveauMotDePasse) < 8) {
-        throw new InvalidArgumentException('Le nouveau mot de passe doit contenir au moins 8 caractères.');
-    }
+    validerPolitiqueMotDePasse($nouveauMotDePasse);
     if (password_verify((string) $nouveauMotDePasse, (string) $hash)) {
         throw new InvalidArgumentException('Le nouveau mot de passe doit être différent du mot de passe actuel.');
     }
@@ -186,8 +184,10 @@ function modifierMotDePasseResponsable($idResponsable, $motDePasseActuel, $nouve
          SET mot_de_passe = ?, must_change_password = 0
          WHERE id_responsable = ?"
     );
-    $req->execute([password_hash((string) $nouveauMotDePasse, PASSWORD_DEFAULT), (int) $idResponsable]);
-    $_SESSION['must_change_password'] = false;
+    if (!$req->execute([password_hash((string) $nouveauMotDePasse, PASSWORD_DEFAULT), (int) $idResponsable])) {
+        throw new RuntimeException('Impossible de modifier le mot de passe.');
+    }
+    renouvelerSessionApresChangementMotDePasse();
 }
 
 function responsablePeutTraiterOperation($idResponsable, $idOperation) {

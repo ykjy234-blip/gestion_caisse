@@ -34,7 +34,7 @@
       </div>
       <div class="champ-param">
         <label for="admin-mdp">Mot de passe temporaire</label>
-        <input type="password" id="admin-mdp" name="mot_de_passe" required />
+        <input type="password" id="admin-mdp" name="mot_de_passe" minlength="12" required />
       </div>
     </div>
     <p class="modal-info">L’administrateur devra changer son mot de passe à la première connexion. Aucun rattachement à une caisse n’est requis.</p>

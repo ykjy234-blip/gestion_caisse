@@ -1,6 +1,7 @@
 <?php
 $preferences = obtenirPreferencesAdministrateur((int) $_SESSION['id']);
 $nombreAttente = obtenirNombreOperationsEnAttente();
+$changementObligatoire = !empty($_SESSION['must_change_password']);
 ?>
 <div class="entete">
         <div>
@@ -10,6 +11,7 @@ $nombreAttente = obtenirNombreOperationsEnAttente();
       </div>
       <div class="param-grille">
         <div class="param-col">
+          <?php if (!$changementObligatoire): ?>
           <section class="carte-param" aria-labelledby="titre-profil">
             <h3 class="param-titre" id="titre-profil"><i class="fa-solid fa-user" aria-hidden="true"></i> Profil</h3>
             <div class="profil-resume">
@@ -39,6 +41,7 @@ $nombreAttente = obtenirNombreOperationsEnAttente();
               <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
             </form>
           </section>
+          <?php endif; ?>
           <section class="carte-param" aria-labelledby="titre-mdp">
             <h3 class="param-titre" id="titre-mdp"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i> Mot de passe</h3>
             <form action="" method="post">
@@ -47,7 +50,7 @@ $nombreAttente = obtenirNombreOperationsEnAttente();
               <div class="champ-param">
                 <label for="mdp-actuel">Mot de passe actuel</label>
                 <div class="champ-password">
-                  <input type="password" id="mdp-actuel" name="mdp_actuel" autocomplete="current-password"/>
+                  <input type="password" id="mdp-actuel" name="mdp_actuel" autocomplete="current-password" required/>
                   <span class="icone-password" onclick="voirPassword(this)">
                 <i class="fa-solid fa-eye"></i>
               </span>
@@ -56,7 +59,7 @@ $nombreAttente = obtenirNombreOperationsEnAttente();
               <div class="champ-param">
                 <label for="mdp-nouveau">Nouveau mot de passe</label>
                 <div class="champ-password">
-                  <input type="password" id="mdp-nouveau" name="mdp_nouveau" autocomplete="new-password"/>
+                  <input type="password" id="mdp-nouveau" name="mdp_nouveau" autocomplete="new-password" minlength="12" required/>
                   <span class="icone-password" onclick="voirPassword(this)">
                 <i class="fa-solid fa-eye"></i>
               </span>
@@ -65,7 +68,7 @@ $nombreAttente = obtenirNombreOperationsEnAttente();
               <div class="champ-param">
                 <label for="mdp-confirmation">Confirmer le mot de passe</label>
                 <div class="champ-password">
-                  <input type="password" id="mdp-confirmation" name="mdp_confirmation" autocomplete="new-password"/>
+                  <input type="password" id="mdp-confirmation" name="mdp_confirmation" autocomplete="new-password" minlength="12" required/>
                   <span class="icone-password" onclick="voirPassword(this)">
                 <i class="fa-solid fa-eye"></i>
               </span>
@@ -76,6 +79,7 @@ $nombreAttente = obtenirNombreOperationsEnAttente();
           </section>
         </div>
         <div class="param-col">
+          <?php if (!$changementObligatoire): ?>
           <section class="carte-param" aria-labelledby="titre-pref">
             <h3 class="param-titre" id="titre-pref"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Préférences</h3>
             <form action="" method="post">
@@ -117,6 +121,7 @@ $nombreAttente = obtenirNombreOperationsEnAttente();
               <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
             </form>
           </section>
+          <?php endif; ?>
           <section class="carte-param" aria-labelledby="titre-session">
             <h3 class="param-titre" id="titre-session"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Session</h3>
             <p class="session-info"><?= (int) $nombreAttente ?> opération(s) actuellement en attente de validation.</p>

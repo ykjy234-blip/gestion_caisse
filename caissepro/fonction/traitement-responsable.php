@@ -73,10 +73,10 @@ try {
             $_SESSION['message_succes'] = 'Profil modifié avec succès.';
             break;
         case 'modifier_mot_de_passe':
-            // Vérifie que les deux saisies du nouveau mot de passe sont identiques.
-            if (($_POST['mdp_nouveau'] ?? '') !== ($_POST['mdp_confirmation'] ?? '')) {
-                throw new InvalidArgumentException('La confirmation du mot de passe ne correspond pas.');
-            }
+            verifierConfirmationMotDePasse(
+                $_POST['mdp_nouveau'] ?? '',
+                $_POST['mdp_confirmation'] ?? ''
+            );
             modifierMotDePasseResponsable(
                 (int) $_SESSION['id'],
                 $_POST['mdp_actuel'] ?? '',
