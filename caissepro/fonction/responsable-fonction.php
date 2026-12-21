@@ -154,10 +154,11 @@ function modifierProfilResponsable($idResponsable, $nom, $prenom, $email) {
     global $connexion;
     $nom = trim((string) $nom);
     $prenom = trim((string) $prenom);
-    $email = trim((string) $email);
+    $email = mb_strtolower(trim((string) $email), 'UTF-8');
     if ($nom === '' || $prenom === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new InvalidArgumentException('Nom, prénom et email valide sont obligatoires.');
     }
+    verifierEmailUtilisateurDisponible($email, 'responsable', (int) $idResponsable);
     $req = $connexion->prepare(
         "UPDATE responsable SET nom = ?, prenom = ?, email = ? WHERE id_responsable = ?"
     );

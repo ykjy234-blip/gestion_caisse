@@ -698,6 +698,13 @@ function verifierSchemaMinimum() {
 function initialiserSchemaAdmin() {
     global $connexion;
 
+    if (!defined('CAISSEPRO_ALLOW_MANUAL_SCHEMA_MIGRATION')
+        || CAISSEPRO_ALLOW_MANUAL_SCHEMA_MIGRATION !== true) {
+        throw new RuntimeException(
+            'La migration de schéma doit être exécutée manuellement avec autorisation explicite.'
+        );
+    }
+
     initialiserSchemaAuteurOperation();
 
     // Normalise les anciennes valeurs d'état sans supprimer les données historiques.
@@ -789,29 +796,21 @@ function initialiserSchemaAdmin() {
     $connexion->exec(
         "UPDATE operation o
          INNER JOIN transfert_caisse t ON t.id_operation_sortie = o.id_operation
-         SET o.type_flux = 'sortie',
-             o.id_categorie = NULL
+         SET o.type_flux = 'sortie'
          WHERE o.type_flux IS NULL OR o.type_flux <> 'sortie' OR o.id_categorie IS NOT NULL"
     );
     $connexion->exec(
         "UPDATE operation o
          INNER JOIN transfert_caisse t ON t.id_operation_entree = o.id_operation
-         SET o.type_flux = 'entree',
-             o.id_categorie = NULL
+         SET o.type_flux = 'entree'
          WHERE o.type_flux IS NULL OR o.type_flux <> 'entree' OR o.id_categorie IS NOT NULL"
     );
     $connexion->exec(
         "UPDATE operation o
          INNER JOIN categorie cat ON cat.id_categorie = o.id_categorie
-         SET o.type_flux = COALESCE(o.type_flux, cat.type_flux),
-             o.id_categorie = NULL
+         SET o.type_flux = COALESCE(o.type_flux, cat.type_flux)
          WHERE LOWER(TRIM(cat.libelle)) IN ('transfert de compte', 'transfert de comptes')"
     );
-    $connexion->exec(
-        "DELETE FROM categorie
-         WHERE LOWER(TRIM(libelle)) IN ('transfert de compte', 'transfert de comptes')"
-    );
-
     $colonneDepenseTransfert = $connexion->query(
         "SHOW COLUMNS FROM transfert_caisse LIKE 'id_operation_depense'"
     )->fetch(PDO::FETCH_ASSOC);
@@ -882,6 +881,13 @@ function initialiserSchemaAdmin() {
 function initialiserSchemaAuteurOperation() {
     global $connexion;
 
+    if (!defined('CAISSEPRO_ALLOW_MANUAL_SCHEMA_MIGRATION')
+        || CAISSEPRO_ALLOW_MANUAL_SCHEMA_MIGRATION !== true) {
+        throw new RuntimeException(
+            'La migration de schéma doit être exécutée manuellement avec autorisation explicite.'
+        );
+    }
+
     $colonnes = $connexion->query("SHOW COLUMNS FROM operation")->fetchAll(PDO::FETCH_COLUMN);
     $colonnesAjoutees = false;
     if (!in_array('saisi_par_role', $colonnes, true)) {
@@ -911,25 +917,35 @@ function initialiserSchemaAuteurOperation() {
         $colonnesAjoutees = true;
     }
 
-    // Backfill only on the explicit evidence of an author column. id_admin alone
-    // is ambiguous because it can identify the validator; preserve it as historique.
-    $connexion->exec(
-        "UPDATE operation
-         SET saisi_par_role = CASE
-                 WHEN saisi_par_role IS NOT NULL AND saisi_par_role <> '' THEN saisi_par_role
-                 WHEN id_responsable IS NOT NULL THEN 'responsable'
-                 WHEN id_caissier IS NOT NULL THEN 'caissier'
-                 ELSE 'historique'
-             END,
-             saisi_par_id = CASE
-                 WHEN saisi_par_id IS NOT NULL THEN saisi_par_id
-                 WHEN saisi_par_role IS NOT NULL AND saisi_par_role <> '' THEN saisi_par_id
-                 WHEN id_responsable IS NOT NULL THEN id_responsable
-                 WHEN id_caissier IS NOT NULL THEN id_caissier
-                 ELSE NULL
-             END
-         WHERE saisi_par_id IS NULL OR saisi_par_role IS NULL"
-    );
+    // Ne déduit jamais un auteur à partir d'un validateur ou d'une colonne ambiguë.
+}
+
+function verifierEmailUtilisateurDisponible($email, $roleExclu = null, $idExclu = null) {
+    global $connexion;
+
+    $email = mb_strtolower(trim((string) $email), 'UTF-8');
+    $tables = [
+        'administrateur' => ['table' => 'administrateur', 'cle' => 'id_admin'],
+        'caissier' => ['table' => 'caissier', 'cle' => 'id_caissier'],
+        'responsable' => ['table' => 'responsable', 'cle' => 'id_responsable']
+    ];
+
+    foreach ($tables as $role => $config) {
+        $sql = "SELECT COUNT(*) FROM `{$config['table']}`
+                WHERE LOWER(TRIM(email)) = ?";
+        $params = [$email];
+        if ($roleExclu === $role && $idExclu !== null) {
+            $sql .= " AND `{$config['cle']}` <> ?";
+            $params[] = (int) $idExclu;
+        }
+        $req = $connexion->prepare($sql);
+        $req->execute($params);
+        if ((int) $req->fetchColumn() > 0) {
+            throw new InvalidArgumentException(
+                'Cette adresse e-mail est déjà utilisée par un autre compte.'
+            );
+        }
+    }
 }
 
 // Crée un jeton CSRF de session destiné aux formulaires administrateur.
@@ -1384,6 +1400,7 @@ function creerUtilisateur($role, $nom, $prenom, $email, $motDePasse, $statut = '
     if ($nom === '' || $prenom === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new InvalidArgumentException('Informations utilisateur ou mot de passe invalides.');
     }
+    verifierEmailUtilisateurDisponible($email);
     validerPolitiqueMotDePasse($motDePasse);
 
     $hash = password_hash((string) $motDePasse, PASSWORD_DEFAULT);
@@ -1416,6 +1433,7 @@ function modifierUtilisateur($role, $id, $nom, $prenom, $email, $statut, $nouvea
     if ($nom === '' || $prenom === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new InvalidArgumentException('Nom, prénom ou adresse e-mail invalide.');
     }
+    verifierEmailUtilisateurDisponible($email, $role, (int) $id);
     if ($role === 'administrateur'
         && (int) $id === (int) ($_SESSION['id'] ?? 0)
         && normaliserStatut($statut) === 'Inactif') {
@@ -2331,6 +2349,7 @@ function modifierProfilAdministrateur($idAdmin, $nom, $prenom, $email) {
     if ($nom === '' || $prenom === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
         throw new InvalidArgumentException('Nom, prénom ou adresse e-mail invalide.');
     }
+    verifierEmailUtilisateurDisponible($email, 'administrateur', (int) $idAdmin);
 
     $req = $connexion->prepare(
         "UPDATE administrateur SET nom = ?, prenom = ?, email = ? WHERE id_admin = ?"
