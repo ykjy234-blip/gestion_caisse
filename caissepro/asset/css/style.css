@@ -1556,6 +1556,10 @@ td.op {
   overflow-y: auto;
 }
 
+.main-content:has(.modal-fond:target) {
+  z-index: 30;
+}
+
 .modal-fond:target {
   display: flex;
 }

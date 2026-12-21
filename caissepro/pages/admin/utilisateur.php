@@ -46,6 +46,7 @@ $utilisateurs = array_merge(
       <?php endforeach; ?>
     <?php endif; ?>
   </table>
+</section>
   <div class="modal-fond" id="ajouter-utilisateur" role="dialog" aria-modal="true" aria-labelledby="titre-ajout-user">
     <a class="modal-arriere" href="#utilisateurs" aria-label="Fermer"></a>
     <form class="modal-carte" method="post" action="">
@@ -59,7 +60,6 @@ $utilisateurs = array_merge(
       <div class="modal-pied"><a class="btn-modifier" href="#utilisateurs">Annuler</a><button type="submit" class="btn-enregistrer"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Créer l’utilisateur</button></div>
     </form>
   </div>
-</section>
 
 <?php foreach ($utilisateurs as $utilisateur):
   $role = $utilisateur['role'];
