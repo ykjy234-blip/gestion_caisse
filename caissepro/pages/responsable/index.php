@@ -1,7 +1,23 @@
 <?php
-// Configure le cookie de session avant son initialisation par db/config.php.
-$secureSession = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+header('X-Content-Type-Options: nosniff');
+header('X-Frame-Options: SAMEORIGIN');
+header('Referrer-Policy: strict-origin-when-cross-origin');
+$httpsActif = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
     || (isset($_SERVER['REQUEST_SCHEME']) && strtolower((string) $_SERVER['REQUEST_SCHEME']) === 'https');
+$csp = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; "
+    . "frame-ancestors 'self'; form-action 'self'; "
+    . "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
+    . "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
+    . "font-src 'self' https://cdnjs.cloudflare.com data:; "
+    . "img-src 'self' data:; connect-src 'self'";
+if ($httpsActif) {
+    header('Strict-Transport-Security: max-age=31536000');
+    $csp .= "; upgrade-insecure-requests";
+}
+header('Content-Security-Policy: ' . $csp);
+
+// Configure le cookie de session avant son initialisation par db/config.php.
+$secureSession = $httpsActif;
 session_set_cookie_params([
     'lifetime' => 0,
     'path' => '/',
