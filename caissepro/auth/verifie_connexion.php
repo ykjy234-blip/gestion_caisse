@@ -14,7 +14,7 @@ $sessionExpired = $now - $lastActivity > 1800
 if ($sessionExpired) {
     $_SESSION = [];
     session_regenerate_id(true);
-    $_SESSION['message_erreur'] = 'Votre session a expiré. Veuillez vous reconnecter.';
+    $_SESSION['session_expired_message'] = 'Votre session a été déconnectée, veuillez vous reconnecter.';
     header('Location: ' . caisseproRootUrl());
     exit;
 }

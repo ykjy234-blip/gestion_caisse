@@ -149,6 +149,12 @@ function reinitialiserTentativesConnexion($email, $ip) {
 
 initialiserTentativesConnexion();
 
+// Consomme une notification d'expiration uniquement lors de son affichage sur la connexion.
+if (isset($_SESSION['session_expired_message'])) {
+    $erreur_msg = $_SESSION['session_expired_message'];
+    unset($_SESSION['session_expired_message']);
+}
+
 // Redirige immédiatement les utilisateurs déjà authentifiés vers leur tableau de bord.
 if (isset($_SESSION['auth']) && $_SESSION['auth'] === true) {
 
@@ -239,6 +245,7 @@ if (isset($_POST['valider'])) {
                     session_regenerate_id(true);
                     unset($_SESSION['login_attempts']);
                     unset($_SESSION['login_csrf_token']);
+                    unset($_SESSION['session_expired_message']);
 
                     $_SESSION['auth']   = true;
                     $_SESSION['id']     = (int) $utilisateur[$clesPrimaires[$role]];
