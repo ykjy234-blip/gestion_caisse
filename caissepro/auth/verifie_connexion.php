@@ -5,6 +5,23 @@ if (!isset($_SESSION['auth']) || $_SESSION['auth'] !== true) {
     exit;
 }
 
+$now = time();
+$sessionStartedAt = (int) ($_SESSION['session_started_at'] ?? $now);
+$lastActivity = (int) ($_SESSION['last_activity'] ?? $now);
+$sessionExpired = $now - $lastActivity > 1800
+    || $now - $sessionStartedAt > 28800;
+
+if ($sessionExpired) {
+    $_SESSION = [];
+    session_regenerate_id(true);
+    $_SESSION['message_erreur'] = 'Votre session a expiré. Veuillez vous reconnecter.';
+    header('Location: ' . caisseproRootUrl());
+    exit;
+}
+
+$_SESSION['session_started_at'] = $sessionStartedAt;
+$_SESSION['last_activity'] = $now;
+
 // Charge la configuration et la connexion à la base utilisée pour vérifier l'utilisateur courant.
 require_once __DIR__ . '/../db/config.php';
 

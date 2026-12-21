@@ -1,5 +1,15 @@
 <?php
 // Initialise la session afin de pouvoir vérifier le jeton de déconnexion.
+$secureSession = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+    || (isset($_SERVER['REQUEST_SCHEME']) && strtolower((string) $_SERVER['REQUEST_SCHEME']) === 'https');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'domain' => '',
+    'secure' => $secureSession,
+    'httponly' => true,
+    'samesite' => 'Lax'
+]);
 session_start();
 
 // Exige une requête POST et un jeton correspondant pour éviter une déconnexion provoquée par lien externe.
@@ -14,16 +24,20 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST'
     exit('Requête invalide.');
 }
 // Supprime toutes les données de session avant de terminer la session côté serveur.
+session_regenerate_id(true);
 $_SESSION = [];
 $parametresCookie = session_get_cookie_params();
 setcookie(
     session_name(),
     '',
-    time() - 42000,
-    $parametresCookie['path'],
-    $parametresCookie['domain'],
-    $parametresCookie['secure'],
-    $parametresCookie['httponly']
+    [
+        'expires' => time() - 42000,
+        'path' => $parametresCookie['path'],
+        'domain' => $parametresCookie['domain'],
+        'secure' => $parametresCookie['secure'],
+        'httponly' => $parametresCookie['httponly'],
+        'samesite' => 'Lax'
+    ]
 );
 session_destroy();
 

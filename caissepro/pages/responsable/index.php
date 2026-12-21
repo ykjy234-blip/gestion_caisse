@@ -1,4 +1,16 @@
 <?php
+// Configure le cookie de session avant son initialisation par db/config.php.
+$secureSession = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
+    || (isset($_SERVER['REQUEST_SCHEME']) && strtolower((string) $_SERVER['REQUEST_SCHEME']) === 'https');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'domain' => '',
+    'secure' => $secureSession,
+    'httponly' => true,
+    'samesite' => 'Lax'
+]);
+
 // Charge la configuration protégée et les fonctions propres au responsable.
 require(__DIR__ . '/../../db/config.php');
 require(__DIR__ . '/../../auth/verifie_connexion.php');

@@ -91,6 +91,8 @@ if (isset($_POST['valider'])) {
                 $_SESSION['role']   = $role;
                 $_SESSION['must_change_password'] = array_key_exists('must_change_password', $utilisateur)
                     && (int) $utilisateur['must_change_password'] === 1;
+                $_SESSION['session_started_at'] = time();
+                $_SESSION['last_activity'] = time();
 
                 if (password_needs_rehash($utilisateur['mot_de_passe'], PASSWORD_DEFAULT)) {
                     $nouveauHash = password_hash($user_password, PASSWORD_DEFAULT);
