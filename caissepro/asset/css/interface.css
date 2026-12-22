@@ -666,7 +666,9 @@
 
 .grille-caisses {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  align-items: stretch;
   gap: 1rem;
 }
 
@@ -674,6 +676,18 @@
   display: block;
   color: inherit;
   text-decoration: none;
+}
+
+@media screen and (max-width: 1024px) {
+  .grille-caisses {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 768px) {
+  .grille-caisses {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .caisse-supprimee,
