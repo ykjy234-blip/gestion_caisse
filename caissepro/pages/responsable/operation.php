@@ -104,8 +104,8 @@ unset($_SESSION['responsable_operation_form']);
               <form method="post" action="" class="cellule-actions cellule-actions-icones">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
                 <input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>">
-                <button type="submit" name="action" value="valider_operation" class="btn-enregistrer" title="Valider"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
-                <button type="submit" name="action" value="rejeter_operation" class="btn-rejeter" title="Rejeter"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                <button type="submit" name="action" value="valider_operation" class="btn-enregistrer" aria-label="Valider l’opération" title="Valider"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
+                <button type="submit" name="action" value="rejeter_operation" class="btn-rejeter" aria-label="Rejeter l’opération" title="Rejeter"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
               </form>
             <?php endif; ?>
           </td>

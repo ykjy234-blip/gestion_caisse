@@ -83,7 +83,24 @@ $caissiers = rechercherCaissiersResponsable((int) $_SESSION['id'], $recherche, $
             $entree = ($operation['type_flux'] ?? '') === 'entree';
             $statutOperation = $operation['statut_de_validation'];
           ?>
-            <tr><td class="ref-op"><?= htmlspecialchars($operation['reference']) ?></td><td><?= htmlspecialchars($operation['motif']) ?></td><td><?= htmlspecialchars($operation['categorie'] ?? '') ?></td><td><?= htmlspecialchars(formaterDateResponsable($operation['date_heure'], $preferencesResponsable['format_date'], true)) ?></td><td class="col-montant <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?>&nbsp;<?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?>&nbsp;FCFA</td><td><span class="badge <?= $statutOperation === 'valider' ? 'badge-validee' : ($statutOperation === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statutOperation === 'valider' ? 'Validée' : ($statutOperation === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td><td><?php if ($statutOperation === 'en attente'): ?><form method="post" action="" class="cellule-actions cellule-actions-icones"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>"><input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>"><button type="submit" name="action" value="valider_operation" class="btn-enregistrer"><i class="fa-solid fa-check"></i></button><button type="submit" name="action" value="rejeter_operation" class="btn-rejeter"><i class="fa-solid fa-xmark"></i></button></form><?php endif; ?></td></tr>
+            <tr>
+              <td class="ref-op"><?= htmlspecialchars($operation['reference']) ?></td>
+              <td><?= htmlspecialchars($operation['motif']) ?></td>
+              <td><?= htmlspecialchars($operation['categorie'] ?? '') ?></td>
+              <td><?= htmlspecialchars(formaterDateResponsable($operation['date_heure'], $preferencesResponsable['format_date'], true)) ?></td>
+              <td class="col-montant <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?>&nbsp;<?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?>&nbsp;FCFA</td>
+              <td><span class="badge <?= $statutOperation === 'valider' ? 'badge-validee' : ($statutOperation === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statutOperation === 'valider' ? 'Validée' : ($statutOperation === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td>
+              <td>
+                <?php if ($statutOperation === 'en attente'): ?>
+                  <form method="post" action="" class="cellule-actions cellule-actions-icones">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
+                    <input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>">
+                    <button type="submit" name="action" value="valider_operation" class="btn-enregistrer" aria-label="Valider l’opération" title="Valider"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
+                    <button type="submit" name="action" value="rejeter_operation" class="btn-rejeter" aria-label="Rejeter l’opération" title="Rejeter"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                  </form>
+                <?php endif; ?>
+              </td>
+            </tr>
           <?php endforeach; endif; ?>
         </table></div>
         <div class="modal-pied"><a class="btn-modifier" href="#"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Fermer</a><a class="btn-enregistrer" href="index.php?page=operation&amp;caissier=<?= $idCaissier ?>&amp;caisse=<?= $idCaisse ?>"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Voir toutes ses opérations</a></div>
