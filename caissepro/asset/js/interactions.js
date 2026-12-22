@@ -24,8 +24,9 @@
 
     var action = boutonSoumis && boutonSoumis.hasAttribute("formaction")
       ? boutonSoumis.formAction
-      : formulaire.action;
+      : formulaire.getAttribute("action");
     var url = new URL(action || window.location.href, window.location.href);
+    var positionDefilement = { x: window.scrollX, y: window.scrollY };
 
     if (
       url.origin !== window.location.origin ||
@@ -126,8 +127,13 @@
           window.history.replaceState(
             null,
             "",
-            nouvelleAdresse.pathname + nouvelleAdresse.search,
+            nouvelleAdresse.pathname +
+              nouvelleAdresse.search +
+              nouvelleAdresse.hash,
           );
+          window.requestAnimationFrame(function () {
+            window.scrollTo(positionDefilement.x, positionDefilement.y);
+          });
         }
         document.dispatchEvent(new CustomEvent("caissepro:content-updated"));
       })
@@ -165,7 +171,7 @@
     ).toUpperCase();
     var action = boutonSoumis && boutonSoumis.hasAttribute("formaction")
       ? boutonSoumis.formAction
-      : formulaire.action;
+      : formulaire.getAttribute("action");
     var url = new URL(action || window.location.href, window.location.href);
 
     if (

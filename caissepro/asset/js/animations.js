@@ -157,6 +157,10 @@
     initialiserRetoursClic(reduceMotion);
     initialiserProgression();
 
+    if (main && main.hasAttribute("data-cpro-skip-reveal")) {
+      return;
+    }
+
     if (main && !reduceMotion) {
       main.classList.add("cpro-page-enter");
     }
@@ -652,8 +656,6 @@
     function actualiserModeResponsive() {
       if (animationOperationDesactivee()) {
         nettoyerAnimationOperation();
-      } else {
-        enregistrerArbre(main);
       }
     }
 
@@ -662,16 +664,6 @@
     } else if (petitMobile.addListener) {
       petitMobile.addListener(actualiserModeResponsive);
     }
-
-    var mutations = new MutationObserver(function (records) {
-      records.forEach(function (record) {
-        record.addedNodes.forEach(enregistrerArbre);
-      });
-    });
-    mutations.observe(main, { childList: true, subtree: true });
-    document.addEventListener("caissepro:content-updated", function () {
-      enregistrerArbre(main);
-    });
   }
 
   if (document.readyState === "loading") {

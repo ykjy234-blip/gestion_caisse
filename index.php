@@ -32,6 +32,8 @@ session_set_cookie_params([
 require(__DIR__. '/caissepro/db/config.php');
 // Charge la logique de connexion avant l'affichage du formulaire.
 require(__DIR__ . '/caissepro/auth/connexion.php');
+$soumissionConnexionSansRedirection = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST'
+    && isset($_POST['valider']);
 
 // Génère un jeton unique utilisé pour protéger la soumission du formulaire de connexion.
 if (empty($_SESSION['login_csrf_token'])) {
@@ -54,7 +56,7 @@ function e($valeur): string
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
   </head>
   <body>
-    <div class="main-bloc main-content">
+    <div class="main-bloc main-content"<?= $soumissionConnexionSansRedirection ? ' data-cpro-skip-reveal' : '' ?>>
       <div class="hero">
         <div class="logo-container">
           <img src="<?= caisseproUrl('asset/img/caisseprologo.png') ?>" class="logo" aria-hidden="true">
