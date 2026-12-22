@@ -77,7 +77,7 @@ function e($valeur): string
             <h1>Connexion</h1>
             <p>Accédez à votre espace de gestion.</p>
             <?php if (isset($erreur_msg)) : ?>
-            <p style="color:red;"><?= e($erreur_msg) ?></p>
+            <p class="caissepro-flash is-error" role="alert" aria-live="assertive"><?= e($erreur_msg) ?></p>
             <?php endif; ?>
           </div>
           <div class="champ">
@@ -113,6 +113,7 @@ function e($valeur): string
       </div>
     </div>
     <script src="/caissepro/asset/js/visibilite_password.js"></script>
+    <script src="<?= caisseproUrl('asset/js/notifications.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/caissepro/asset/js/animations.js') ?>"></script>
   </body>
 </html>
