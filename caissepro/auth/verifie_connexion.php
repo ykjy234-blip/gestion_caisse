@@ -1,7 +1,7 @@
 <?php
 // Interrompt l'accès aux pages protégées si aucune session authentifiée n'est active.
 if (!isset($_SESSION['auth']) || $_SESSION['auth'] !== true) {
-    header('Location: ' . (CAISSEPRO_BASE_PATH !== '' ? dirname(CAISSEPRO_BASE_PATH) . '/index.php' : '/index.php'));
+    header('Location: ' . caisseproRootUrl());
     exit;
 }
 

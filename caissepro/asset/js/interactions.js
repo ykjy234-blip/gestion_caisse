@@ -22,7 +22,7 @@
       ancienneErreur.remove();
     }
 
-    var action = boutonSoumis && boutonSoumis.formAction
+    var action = boutonSoumis && boutonSoumis.hasAttribute("formaction")
       ? boutonSoumis.formAction
       : formulaire.action;
     var url = new URL(action || window.location.href, window.location.href);
@@ -163,7 +163,7 @@
         ? boutonSoumis.formMethod
         : formulaire.method
     ).toUpperCase();
-    var action = boutonSoumis && boutonSoumis.formAction
+    var action = boutonSoumis && boutonSoumis.hasAttribute("formaction")
       ? boutonSoumis.formAction
       : formulaire.action;
     var url = new URL(action || window.location.href, window.location.href);
