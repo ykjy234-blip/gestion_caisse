@@ -41,7 +41,7 @@ $caissiers = rechercherCaissiersResponsable((int) $_SESSION['id'], $recherche, $
         <td class="col-nombre valeur-sortie"><?= number_format((float) $resume['sorties'], 0, ',', '&nbsp;') ?></td>
         <td><span class="badge badge-attente"><?= (int) $resume['nombre_attente'] ?> · <?= number_format((float) $resume['montant_attente'], 0, ',', '&nbsp;') ?> FCFA</span></td>
         <td><span class="badge <?= $caissierActif ? 'badge-validee' : 'badge-rejete' ?>"><?= $caissierActif ? 'Actif' : 'Inactif' ?></span></td>
-        <td><a class="btn-modifier" href="#<?= htmlspecialchars($idDetailCaissier) ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i> Voir le détail</a></td>
+        <td><button type="button" class="btn-modifier" data-modal-open="<?= htmlspecialchars($idDetailCaissier, ENT_QUOTES, 'UTF-8') ?>" aria-haspopup="dialog" aria-controls="<?= htmlspecialchars($idDetailCaissier, ENT_QUOTES, 'UTF-8') ?>"><i class="fa-solid fa-eye" aria-hidden="true"></i> Voir le détail</button></td>
       </tr>
     <?php endforeach; endif; ?>
   </table>
@@ -56,12 +56,12 @@ $caissiers = rechercherCaissiersResponsable((int) $_SESSION['id'], $recherche, $
     $initiales = mb_strtoupper(mb_substr($caissier['prenom'], 0, 1) . mb_substr($caissier['nom'], 0, 1));
     $caissierActif = caissierResponsableActif($caissier);
   ?>
-    <div class="modal-fond" id="<?= htmlspecialchars($idDetailCaissier) ?>" role="dialog" aria-modal="true" aria-labelledby="titre-detail-<?= $idDetailCaissier ?>">
-      <a class="modal-arriere" href="#" aria-label="Fermer"></a>
+    <dialog class="modal-fond modal-caissier" id="<?= htmlspecialchars($idDetailCaissier, ENT_QUOTES, 'UTF-8') ?>" aria-labelledby="titre-detail-<?= htmlspecialchars($idDetailCaissier, ENT_QUOTES, 'UTF-8') ?>" tabindex="-1">
+      <button type="button" class="modal-arriere" data-modal-close aria-label="Fermer" tabindex="-1"></button>
       <div class="modal-carte modal-large">
         <div class="modal-entete modal-profil">
           <div class="profil-resume"><span class="profil-avatar" aria-hidden="true"><?= htmlspecialchars($initiales) ?></span><div class="profil-infos"><h3 class="profil-nom" id="titre-detail-<?= $idDetailCaissier ?>"><i class="fa-solid fa-user" aria-hidden="true"></i> <?= htmlspecialchars(trim($caissier['prenom'] . ' ' . $caissier['nom'])) ?></h3><span class="profil-role"><?= htmlspecialchars($caissier['email']) ?></span></div></div>
-          <div class="modal-profil-droite"><a class="modal-fermer" href="#" aria-label="Fermer">&times;</a><span class="badge <?= $caissierActif ? 'badge-validee' : 'badge-rejete' ?>"><?= $caissierActif ? 'Actif' : 'Inactif' ?></span></div>
+          <div class="modal-profil-droite"><button type="button" class="modal-fermer" data-modal-close aria-label="Fermer">&times;</button><span class="badge <?= $caissierActif ? 'badge-validee' : 'badge-rejete' ?>"><?= $caissierActif ? 'Actif' : 'Inactif' ?></span></div>
         </div>
         <dl class="detail-infos">
           <div class="detail-info"><dt>Caisse affiliée</dt><dd><?= htmlspecialchars($caissier['caisse']) ?> · <?= htmlspecialchars($caissier['reference_caisse']) ?><?php if (!etatGestionActif($caissier['etat_caisse'] ?? null)): ?> <span class="badge badge-attente">Supprimée</span><?php elseif (!$caissierActif): ?> <span class="badge badge-rejete">Inactif</span><?php else: ?> <span class="badge badge-validee">Actif</span><?php endif; ?></dd></div>
@@ -103,8 +103,8 @@ $caissiers = rechercherCaissiersResponsable((int) $_SESSION['id'], $recherche, $
             </tr>
           <?php endforeach; endif; ?>
         </table></div>
-        <div class="modal-pied"><a class="btn-modifier" href="#"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Fermer</a><a class="btn-enregistrer" href="index.php?page=operation&amp;caissier=<?= $idCaissier ?>&amp;caisse=<?= $idCaisse ?>"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Voir toutes ses opérations</a></div>
+        <div class="modal-pied"><button type="button" class="btn-modifier" data-modal-close><i class="fa-solid fa-xmark" aria-hidden="true"></i> Fermer</button><a class="btn-enregistrer" href="index.php?page=operation&amp;caissier=<?= $idCaissier ?>&amp;caisse=<?= $idCaisse ?>"><i class="fa-solid fa-arrow-right" aria-hidden="true"></i> Voir toutes ses opérations</a></div>
       </div>
-    </div>
+    </dialog>
   <?php endforeach; ?>
 </section>

@@ -3048,6 +3048,187 @@ td.op {
   }
 }
 
+/* Fenêtre de détail des caissiers : layout isolé du mécanisme :target global. */
+.liste-caissiers dialog.modal-fond.modal-caissier {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 1rem;
+  align-items: center;
+  justify-content: center;
+  overflow-y: auto;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+.liste-caissiers dialog.modal-fond.modal-caissier[open] {
+  display: flex;
+}
+
+.liste-caissiers dialog.modal-caissier::backdrop {
+  background-color: rgb(17 24 39 / 55%);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+
+.liste-caissiers dialog.modal-caissier .modal-carte.modal-large {
+  width: min(70vw, 70rem);
+  max-width: calc(100vw - 2rem);
+  min-width: 0;
+  max-height: calc(100dvh - 2rem);
+}
+
+.liste-caissiers dialog.modal-caissier .modal-arriere {
+  z-index: 0;
+  width: auto;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+
+.liste-caissiers dialog.modal-caissier .modal-arriere:hover,
+.liste-caissiers dialog.modal-caissier .modal-arriere:active {
+  opacity: 1;
+  transform: none;
+}
+
+.liste-caissiers .table-caissiers button.btn-modifier:hover,
+.liste-caissiers dialog.modal-caissier .modal-fermer:hover,
+.liste-caissiers dialog.modal-caissier .modal-pied button.btn-modifier:hover {
+  opacity: 1;
+  transform: none;
+}
+
+.liste-caissiers .table-caissiers button.btn-modifier:hover,
+.liste-caissiers dialog.modal-caissier .modal-pied button.btn-modifier:hover {
+  background-color: var(--couleur-fond);
+}
+
+.liste-caissiers dialog.modal-caissier .modal-profil,
+.liste-caissiers dialog.modal-caissier .profil-resume,
+.liste-caissiers dialog.modal-caissier .profil-infos {
+  min-width: 0;
+}
+
+.liste-caissiers dialog.modal-caissier .profil-resume {
+  flex: 1 1 auto;
+}
+
+.liste-caissiers dialog.modal-caissier .profil-nom,
+.liste-caissiers dialog.modal-caissier .profil-role,
+.liste-caissiers dialog.modal-caissier .detail-info dd,
+.liste-caissiers dialog.modal-caissier .modal-stat-valeur,
+.liste-caissiers dialog.modal-caissier .modal-stat-sous {
+  overflow-wrap: anywhere;
+}
+
+.liste-caissiers dialog.modal-caissier .mouvements-defilement {
+  min-width: 0;
+  overflow-x: visible;
+}
+
+.liste-caissiers dialog.modal-caissier .table-mouvements {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.liste-caissiers dialog.modal-caissier .table-mouvements th,
+.liste-caissiers dialog.modal-caissier .table-mouvements td {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.liste-caissiers dialog.modal-caissier .table-mouvements th:nth-child(1),
+.liste-caissiers dialog.modal-caissier .table-mouvements td:nth-child(1) {
+  width: 12%;
+}
+
+.liste-caissiers dialog.modal-caissier .table-mouvements th:nth-child(2),
+.liste-caissiers dialog.modal-caissier .table-mouvements td:nth-child(2) {
+  width: 19%;
+}
+
+.liste-caissiers dialog.modal-caissier .table-mouvements th:nth-child(3),
+.liste-caissiers dialog.modal-caissier .table-mouvements td:nth-child(3) {
+  width: 14%;
+}
+
+.liste-caissiers dialog.modal-caissier .table-mouvements th:nth-child(4),
+.liste-caissiers dialog.modal-caissier .table-mouvements td:nth-child(4) {
+  width: 15%;
+}
+
+.liste-caissiers dialog.modal-caissier .table-mouvements th:nth-child(5),
+.liste-caissiers dialog.modal-caissier .table-mouvements td:nth-child(5) {
+  width: 15%;
+}
+
+.liste-caissiers dialog.modal-caissier .table-mouvements th:nth-child(6),
+.liste-caissiers dialog.modal-caissier .table-mouvements td:nth-child(6) {
+  width: 11%;
+}
+
+.liste-caissiers dialog.modal-caissier .table-mouvements th:nth-child(7),
+.liste-caissiers dialog.modal-caissier .table-mouvements td:nth-child(7) {
+  width: 14%;
+}
+
+.liste-caissiers dialog.modal-caissier .cellule-actions {
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.liste-caissiers dialog.modal-caissier .cellule-actions button {
+  flex: 0 0 2.25rem;
+  width: 2.25rem;
+  min-width: 0;
+  height: 2.25rem;
+  padding: 0;
+}
+
+@media screen and (max-width: 768px) {
+  .liste-caissiers dialog.modal-caissier {
+    padding: 0.75rem;
+  }
+
+  .liste-caissiers dialog.modal-caissier .modal-carte.modal-large {
+    width: calc(100vw - 1.5rem);
+    max-width: calc(100vw - 1.5rem);
+  }
+
+  .liste-caissiers dialog.modal-caissier .modal-profil {
+    flex-wrap: wrap;
+  }
+
+  .liste-caissiers dialog.modal-caissier .table-mouvements td:nth-child(7)::before {
+    content: "Actions";
+  }
+}
+
+@media screen and (max-width: 420px) {
+  .liste-caissiers dialog.modal-caissier {
+    padding: 0.5rem;
+  }
+
+  .liste-caissiers dialog.modal-caissier .modal-carte.modal-large {
+    width: calc(100vw - 1rem);
+    max-width: calc(100vw - 1rem);
+    padding: 1rem;
+  }
+
+  .liste-caissiers dialog.modal-caissier .modal-stats-4 {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* =====================================================================
    13. TABLEAU DE BORD : « MES CAISSIERS » + « MA CAISSE »
    Réutilise .caisse-container, .caisse, .caisse-items, .avatar-nom,

@@ -162,6 +162,45 @@
   transform: translateY(0) scale(1);
 }
 
+/* Ouverture contrôlée du détail des caissiers, sans fragment d'URL. */
+.liste-caissiers dialog.modal-caissier {
+  opacity: 0;
+  transition:
+    opacity 220ms ease,
+    display 220ms allow-discrete;
+}
+
+.liste-caissiers dialog.modal-caissier[open] {
+  opacity: 1;
+  visibility: visible;
+}
+
+.liste-caissiers dialog.modal-caissier .modal-carte {
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+  transition:
+    opacity 220ms ease,
+    transform 220ms cubic-bezier(0.2, 0.7, 0.25, 1);
+}
+
+.liste-caissiers dialog.modal-caissier[open]:not(.is-closing) .modal-carte {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.liste-caissiers dialog.modal-caissier.is-closing .modal-carte {
+  opacity: 0;
+  transform: translateY(8px) scale(0.985);
+}
+
+.liste-caissiers dialog.modal-caissier::backdrop {
+  transition: background-color 220ms ease;
+}
+
+.liste-caissiers dialog.modal-caissier.is-closing::backdrop {
+  background-color: transparent;
+}
+
 @starting-style {
   .modal-fond:target {
     opacity: 0;
@@ -170,6 +209,19 @@
   .modal-fond:target .modal-carte {
     opacity: 0;
     transform: translateY(8px) scale(0.985);
+  }
+
+  .liste-caissiers dialog.modal-caissier[open] {
+    opacity: 0;
+  }
+
+  .liste-caissiers dialog.modal-caissier[open] .modal-carte {
+    opacity: 0;
+    transform: translateY(8px) scale(0.985);
+  }
+
+  .liste-caissiers dialog.modal-caissier[open]::backdrop {
+    background-color: transparent;
   }
 }
 

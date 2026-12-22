@@ -140,6 +140,7 @@ $page = $_GET['page'] ?? 'dashboard';
     <script src="<?= caisseproUrl('asset/js/notifications.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/interactions.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/interactions.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/animations.js') ?>"></script>
+    <?php if ($page === 'mescaissiers'): ?><script src="<?= caisseproUrl('asset/js/modal-caissiers.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/modal-caissiers.js') ?>"></script><?php endif; ?>
   </body>
 </html> 
 
