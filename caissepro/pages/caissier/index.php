@@ -6,7 +6,7 @@ $httpsActif = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS'
     || (isset($_SERVER['REQUEST_SCHEME']) && strtolower((string) $_SERVER['REQUEST_SCHEME']) === 'https');
 $csp = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; "
     . "frame-ancestors 'self'; form-action 'self'; "
-    . "script-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
+    . "script-src 'self'; "
     . "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com; "
     . "font-src 'self' https://cdnjs.cloudflare.com data:; "
     . "img-src 'self' data:; connect-src 'self'";
@@ -84,7 +84,7 @@ $page = $_GET['page'] ?? 'dashboard';
     <link rel="stylesheet" href="<?= caisseproUrl('asset/css/style.css') ?>" />
     <link rel="stylesheet" href="<?= caisseproUrl('asset/css/interface.css') ?>" />
     <link rel="stylesheet" href="<?= caisseproUrl('asset/css/animations.css') ?>?v=<?= filemtime(__DIR__ . '/../../asset/css/animations.css') ?>" />
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous">
   </head>
   <body>
     <div class="routeur-bloc">
@@ -135,6 +135,7 @@ $page = $_GET['page'] ?? 'dashboard';
     <script src="<?= caisseproUrl('asset/js/notifications.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/interactions.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/interactions.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/animations.js') ?>"></script>
+    <?php if ($page === 'transfert'): ?><script src="<?= caisseproUrl('asset/js/historique-transferts.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/historique-transferts.js') ?>"></script><?php endif; ?>
   </body>
 </html> 
 

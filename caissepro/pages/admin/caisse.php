@@ -23,10 +23,13 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
   <?php if (!$caisses): ?>
     <article class="carte-caisse"><p class="caisse-meta">Aucune caisse enregistrée.</p></article>
   <?php else: ?>
+    <?php $resumesCaisses = []; $soldesCaisses = []; ?>
     <?php foreach ($caisses as $caisse):
       $idCaisse = (int) $caisse['id_caisse'];
       $resume = obtenirResumeCaisse($idCaisse);
       $solde = obtenirSoldeCaisse($idCaisse);
+      $resumesCaisses[$idCaisse] = $resume;
+      $soldesCaisses[$idCaisse] = $solde;
       $caisseActif = etatGestionActif($caisse['etat']);
     ?>
       <article class="carte-caisse <?= !$caisseActif ? 'caisse-supprimee' : '' ?> <?= (int) $resume['operations_en_attente'] > 0 ? 'caisse-en-attente' : '' ?>">
@@ -140,9 +143,9 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
 
 <?php foreach ($caisses as $caisse):
   $idCaisse = (int) $caisse['id_caisse'];
-  $resume = obtenirResumeCaisse($idCaisse);
-  $solde = obtenirSoldeCaisse($idCaisse);
-  $operationsCaisse = rechercherOperations('', '', $idCaisse, null);
+  $resume = $resumesCaisses[$idCaisse] ?? [];
+  $solde = $soldesCaisses[$idCaisse] ?? 0;
+  $operationsCaisse = rechercherOperations('', '', $idCaisse, null, '', 10);
   $caisseActif = etatGestionActif($caisse['etat']);
 ?>
   <?php if ($caisseActif): ?>
@@ -161,27 +164,38 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
         $responsablesDisponiblesModification = obtenirResponsablesDisponibles($idCaisse);
         $caissierActuel = obtenirAffiliationsCaisse('caissier', $idCaisse);
         $responsableActuel = obtenirAffiliationsCaisse('responsable', $idCaisse);
-        $idCaissierActuel = $caissierActuel ? (int) $caissierActuel[0]['id_utilisateur'] : 0;
-        $idResponsableActuel = $responsableActuel ? (int) $responsableActuel[0]['id_utilisateur'] : 0;
+        $idsCaissiersActuels = array_map('intval', array_column($caissierActuel, 'id_utilisateur'));
+        $idsResponsablesActuels = array_map('intval', array_column($responsableActuel, 'id_utilisateur'));
       ?>
-      <div class="champ-param">
-        <label for="modif-caissier-<?= $idCaisse ?>">Caissier affecté</label>
-        <select id="modif-caissier-<?= $idCaisse ?>" name="id_caissier">
-          <option value="">Aucun caissier</option>
-          <?php foreach ($caissiersDisponiblesModification as $caissier): ?>
-            <option value="<?= (int) $caissier['id_caissier'] ?>" <?= (int) $caissier['id_caissier'] === $idCaissierActuel ? 'selected' : '' ?>><?= htmlspecialchars(trim($caissier['prenom'] . ' ' . $caissier['nom'])) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
-      <div class="champ-param">
-        <label for="modif-responsable-<?= $idCaisse ?>">Responsable superviseur / propriétaire</label>
-        <select id="modif-responsable-<?= $idCaisse ?>" name="id_responsable">
-          <option value="">Aucun responsable</option>
-          <?php foreach ($responsablesDisponiblesModification as $responsable): ?>
-            <option value="<?= (int) $responsable['id_responsable'] ?>" <?= (int) $responsable['id_responsable'] === $idResponsableActuel ? 'selected' : '' ?>><?= htmlspecialchars(trim($responsable['prenom'] . ' ' . $responsable['nom'])) ?></option>
-          <?php endforeach; ?>
-        </select>
-      </div>
+      <input type="hidden" name="affiliations_present" value="1">
+      <fieldset class="champ-param liste-caisses-affiliation">
+        <legend>Caissiers affectés</legend>
+        <p class="champ-note">Les affiliations actuelles sont présélectionnées. Décochez uniquement les personnes à retirer.</p>
+        <?php foreach ($caissiersDisponiblesModification as $caissier):
+          $idUtilisateur = (int) $caissier['id_caissier'];
+          $actif = $caissier['statut'] === 'Actif' && etatGestionActif($caissier['etat']);
+        ?>
+          <label class="case-caisse-affiliation" for="modif-caissier-<?= $idCaisse ?>-<?= $idUtilisateur ?>">
+            <input type="checkbox" id="modif-caissier-<?= $idCaisse ?>-<?= $idUtilisateur ?>" name="id_caissier[]" value="<?= $idUtilisateur ?>" <?= in_array($idUtilisateur, $idsCaissiersActuels, true) ? 'checked' : '' ?>>
+            <span><?= htmlspecialchars(trim($caissier['prenom'] . ' ' . $caissier['nom'])) ?><?= $actif ? '' : ' · Inactif' ?></span>
+          </label>
+        <?php endforeach; ?>
+        <?php if (!$caissiersDisponiblesModification): ?><p class="champ-note">Aucun caissier actif ou déjà affilié.</p><?php endif; ?>
+      </fieldset>
+      <fieldset class="champ-param liste-caisses-affiliation">
+        <legend>Responsables superviseurs</legend>
+        <p class="champ-note">Les affiliations actuelles sont présélectionnées. Décochez uniquement les personnes à retirer.</p>
+        <?php foreach ($responsablesDisponiblesModification as $responsable):
+          $idUtilisateur = (int) $responsable['id_responsable'];
+          $actif = $responsable['statut'] === 'Actif' && etatGestionActif($responsable['etat']);
+        ?>
+          <label class="case-caisse-affiliation" for="modif-responsable-<?= $idCaisse ?>-<?= $idUtilisateur ?>">
+            <input type="checkbox" id="modif-responsable-<?= $idCaisse ?>-<?= $idUtilisateur ?>" name="id_responsable[]" value="<?= $idUtilisateur ?>" <?= in_array($idUtilisateur, $idsResponsablesActuels, true) ? 'checked' : '' ?>>
+            <span><?= htmlspecialchars(trim($responsable['prenom'] . ' ' . $responsable['nom'])) ?><?= $actif ? '' : ' · Inactif' ?></span>
+          </label>
+        <?php endforeach; ?>
+        <?php if (!$responsablesDisponiblesModification): ?><p class="champ-note">Aucun responsable actif ou déjà affilié.</p><?php endif; ?>
+      </fieldset>
       <div class="modal-pied">
         <?php if ((int) $resume['nombre_operations'] > 0): ?>
           <p class="modal-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Cet élément est associé à une ou plusieurs opérations. Vous pouvez uniquement le désactiver ; les <?= (int) $resume['nombre_operations'] ?> opération(s) seront conservées.</p>
@@ -262,7 +276,7 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
         <div class="modal-stat"><span class="modal-stat-label">Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resume['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div>
         <div class="modal-stat"><span class="modal-stat-label">En attente</span><span class="modal-stat-valeur valeur-attente"><?= (int) $resume['operations_en_attente'] ?></span></div>
       </div>
-      <h4 class="detail-titre"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Opérations récentes</h4>
+      <h4 class="detail-titre"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> 10 dernières opérations</h4>
       <div class="mouvements-defilement"><table class="table-mouvements"><tr><th>Réf.</th><th>Motif</th><th>Catégorie</th><th>Saisi par</th><th>Date</th><th class="col-montant">Montant</th><th>Statut</th></tr>
         <?php if (!$operationsCaisse): ?><tr><td colspan="7">Aucune opération trouvée.</td></tr><?php else: foreach ($operationsCaisse as $operation): ?>
           <?php

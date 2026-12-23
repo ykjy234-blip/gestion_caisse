@@ -562,7 +562,7 @@ function obtenirOperationsCaissierResponsable($idResponsable, $idCaissier, $idCa
          LEFT JOIN responsable auteur_responsable
            ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
          WHERE cr.id_responsable = ? AND cc.id_caissier = ? AND cc.id_caisse = ?
-         ORDER BY o.date_heure DESC
+         ORDER BY o.date_heure DESC, o.id_operation DESC
          ";
     if ($limite !== null) {
         $sql .= 'LIMIT ' . max(1, (int) $limite);

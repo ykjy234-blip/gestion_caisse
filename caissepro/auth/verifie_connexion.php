@@ -1,6 +1,17 @@
 <?php
 // Interrompt l'accès aux pages protégées si aucune session authentifiée n'est active.
+$requeteAjaxTransfert = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+    && ($_GET['page'] ?? '') === 'transfert'
+    && ($_POST['action'] ?? '') === 'creer_transfert_caisse'
+    && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+
 if (!isset($_SESSION['auth']) || $_SESSION['auth'] !== true) {
+    if ($requeteAjaxTransfert) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Votre session a expiré. Veuillez vous reconnecter.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     header('Location: ' . caisseproRootUrl());
     exit;
 }
@@ -14,6 +25,12 @@ $sessionExpired = $now - $lastActivity > 1800
 if ($sessionExpired) {
     $_SESSION = [];
     session_regenerate_id(true);
+    if ($requeteAjaxTransfert) {
+        http_response_code(401);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Votre session a expiré. Veuillez vous reconnecter.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     $_SESSION['session_expired_message'] = 'Votre session a été déconnectée, veuillez vous reconnecter.';
     header('Location: ' . caisseproRootUrl());
     exit;
@@ -34,6 +51,12 @@ $tablesUtilisateur = [
 $roleUtilisateur = $_SESSION['role'] ?? '';
 if (!isset($tablesUtilisateur[$roleUtilisateur])) {
     $_SESSION['auth'] = false;
+    if ($requeteAjaxTransfert) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Votre rôle ne permet pas cette action.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     header('Location: ' . caisseproRootUrl());
     exit;
 }
@@ -54,6 +77,12 @@ if (!$utilisateurConnecte
     || !in_array($etatUtilisateur, ['actif', 'active', 'activé', 'activée'], true)) {
     $_SESSION = [];
     session_regenerate_id(true);
+    if ($requeteAjaxTransfert) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Votre compte a été désactivé. Veuillez contacter un administrateur.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     $_SESSION['message_erreur'] = 'Votre compte a été désactivé. Veuillez contacter un administrateur.';
     header('Location: ' . caisseproRootUrl());
     exit;
@@ -79,6 +108,12 @@ if (!empty($_SESSION['must_change_password'])) {
         );
 
     if (!$accesAutorise) {
+        if ($requeteAjaxTransfert) {
+            http_response_code(403);
+            header('Content-Type: application/json; charset=utf-8');
+            echo json_encode(['success' => false, 'message' => 'Veuillez d’abord modifier votre mot de passe.'], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
         header('Location: ' . caisseproUrl('pages/' . $roleUtilisateur . '/index.php?page=parametre'));
         exit;
     }

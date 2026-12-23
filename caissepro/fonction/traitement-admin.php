@@ -80,8 +80,8 @@ try {
             modifierCaisse(
                 $_POST['id_caisse'] ?? 0,
                 $_POST['nom'] ?? '',
-                $_POST['id_caissier'] ?? null,
-                $_POST['id_responsable'] ?? null
+                isset($_POST['affiliations_present']) ? ($_POST['id_caissier'] ?? []) : null,
+                isset($_POST['affiliations_present']) ? ($_POST['id_responsable'] ?? []) : null
             );
             $messageSucces = 'Caisse modifiée avec succès.';
             break;
@@ -272,7 +272,22 @@ try {
 
     $_SESSION['message_succes'] = $messageSucces;
 } catch (Throwable $erreur) {
-    $_SESSION['message_erreur'] = $erreur->getMessage();
+    $erreurTechnique = $erreur instanceof PDOException
+        || !($erreur instanceof InvalidArgumentException
+            || $erreur instanceof RuntimeException
+            || $erreur instanceof DomainException);
+    if ($erreurTechnique) {
+        error_log('[CaissePro] Échec du traitement administrateur : ' . get_class($erreur) . ' - ' . $erreur->getMessage());
+        $_SESSION['message_erreur'] = 'Une erreur technique est survenue. Veuillez réessayer.';
+    } else {
+        $_SESSION['message_erreur'] = $erreur->getMessage();
+    }
+    $ajaxHttpStatus = $erreurTechnique ? 500 : 422;
+    if ($ajaxTransfert && $erreur instanceof DomainException) {
+        $ajaxHttpStatus = 403;
+    } elseif ($ajaxTransfert && stripos($erreur->getMessage(), 'solde') !== false) {
+        $ajaxHttpStatus = 409;
+    }
     if ($action === 'mettre_a_jour_affiliations_caissier') {
         $_SESSION['affiliation_caissier_form'] = [
             'id_caissier' => $_POST['id_caissier'] ?? '',
@@ -299,7 +314,7 @@ if ($ajaxTransfert) {
     $message = $_SESSION['message_succes'] ?? $_SESSION['message_erreur'] ?? 'La demande de transfert n’a pas pu être traitée.';
     $succes = isset($_SESSION['message_succes']);
     unset($_SESSION['message_succes'], $_SESSION['message_erreur']);
-    http_response_code($succes ? 200 : 422);
+    http_response_code($succes ? 200 : ($ajaxHttpStatus ?? 422));
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['success' => $succes, 'message' => $message], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;

@@ -77,26 +77,29 @@ function obtenirTotalMontantSortie() {
 function obtenirNombreOperationsEnAttente() {
     global $connexion;
 
-    $query = "SELECT
-                (SELECT COUNT(*)
-                 FROM operation o
-                 WHERE o.statut_de_validation = 'en attente'
-                   AND NOT EXISTS (
-                       SELECT 1 FROM transfert_caisse t
-                       WHERE t.id_operation_sortie = o.id_operation
-                          OR t.id_operation_entree = o.id_operation
-                          OR t.id_operation_depense = o.id_operation
-                   ))
-              + (SELECT COUNT(*)
-                 FROM transfert_caisse t
-                 INNER JOIN operation os ON os.id_operation = t.id_operation_sortie
-                 WHERE os.statut_de_validation = 'en attente') AS nombre_operations";
-
-    $req = $connexion->prepare($query);
+    $req = $connexion->prepare(
+        "SELECT COUNT(*)
+         FROM operation o
+         WHERE o.statut_de_validation = 'en attente'
+           AND " . conditionOperationEnAttenteAValider('o')
+    );
     $req->execute();
-    $result = $req->fetch(PDO::FETCH_ASSOC);
+    return (int) $req->fetchColumn();
+}
 
-    return $result['nombre_operations'] ?? 0;
+function conditionOperationEnAttenteAValider($alias) {
+    return "(
+        NOT EXISTS (
+            SELECT 1 FROM transfert_caisse t
+            WHERE t.id_operation_sortie = $alias.id_operation
+               OR t.id_operation_entree = $alias.id_operation
+               OR t.id_operation_depense = $alias.id_operation
+        )
+        OR EXISTS (
+            SELECT 1 FROM transfert_caisse t
+            WHERE t.id_operation_sortie = $alias.id_operation
+        )
+    )";
 }
 
 // Cette fonction calcule le solde global en soustrayant les sorties validées des entrées validées.
@@ -140,24 +143,48 @@ function obtenirCaissiers($filtreEtat = 'tous') {
 // Liste les caissiers actifs, y compris ceux déjà affiliés à d'autres caisses.
 function obtenirCaissiersDisponibles($idCaisse = null) {
     global $connexion;
-    $query = "SELECT DISTINCT c.id_caissier, c.nom, c.prenom, c.email, c.statut
+    $query = "SELECT DISTINCT c.id_caissier, c.nom, c.prenom, c.email, c.statut, c.etat
               FROM caissier c
-              WHERE c.statut = 'Actif'" . conditionEtatGestion('c', 'actif');
+              WHERE (c.statut = 'Actif'" . conditionEtatGestion('c', 'actif') . ")";
+    $parametres = [];
+    if ($idCaisse !== null) {
+        $idCaisse = filter_var($idCaisse, FILTER_VALIDATE_INT);
+        if ($idCaisse === false || $idCaisse <= 0) {
+            throw new InvalidArgumentException('Identifiant de caisse invalide.');
+        }
+        $query .= " OR EXISTS (
+                        SELECT 1 FROM caisse_caissier a
+                        WHERE a.id_caissier = c.id_caissier AND a.id_caisse = ?
+                    )";
+        $parametres[] = $idCaisse;
+    }
     $query .= " ORDER BY c.nom ASC, c.prenom ASC";
     $req = $connexion->prepare($query);
-    $req->execute();
+    $req->execute($parametres);
     return $req->fetchAll(PDO::FETCH_ASSOC);
 }
 
 // Liste les responsables actifs disponibles pour superviser une caisse.
 function obtenirResponsablesDisponibles($idCaisse = null) {
     global $connexion;
-    $query = "SELECT r.id_responsable, r.nom, r.prenom, r.email, r.statut
+    $query = "SELECT DISTINCT r.id_responsable, r.nom, r.prenom, r.email, r.statut, r.etat
               FROM responsable r
-              WHERE r.statut = 'Actif'" . conditionEtatGestion('r', 'actif');
+              WHERE (r.statut = 'Actif'" . conditionEtatGestion('r', 'actif') . ")";
+    $parametres = [];
+    if ($idCaisse !== null) {
+        $idCaisse = filter_var($idCaisse, FILTER_VALIDATE_INT);
+        if ($idCaisse === false || $idCaisse <= 0) {
+            throw new InvalidArgumentException('Identifiant de caisse invalide.');
+        }
+        $query .= " OR EXISTS (
+                        SELECT 1 FROM caisse_responsable a
+                        WHERE a.id_responsable = r.id_responsable AND a.id_caisse = ?
+                    )";
+        $parametres[] = $idCaisse;
+    }
     $query .= " ORDER BY r.nom ASC, r.prenom ASC";
     $req = $connexion->prepare($query);
-    $req->execute();
+    $req->execute($parametres);
     return $req->fetchAll(PDO::FETCH_ASSOC);
 }
 
@@ -374,7 +401,7 @@ function obtenirOperationParId($idOperation) {
 }
 
 // Cette fonction recherche les opérations selon le motif, la référence, le type de flux, la caisse ou la catégorie.
-function rechercherOperations($recherche = '', $typeFlux = '', $idCaisse = null, $idCategorie = null, $statut = '') {
+function rechercherOperations($recherche = '', $typeFlux = '', $idCaisse = null, $idCategorie = null, $statut = '', $limite = null) {
     global $connexion;
 
     $query = "SELECT o.*,
@@ -442,6 +469,9 @@ function rechercherOperations($recherche = '', $typeFlux = '', $idCaisse = null,
     }
 
     $query .= " ORDER BY o.date_heure DESC";
+    if ($limite !== null) {
+        $query .= ' LIMIT ' . max(1, min(1000, (int) $limite));
+    }
 
     $req = $connexion->prepare($query);
     $req->execute($params);
@@ -491,10 +521,7 @@ function obtenirOperationsEnAttente() {
               LEFT JOIN categorie cat ON o.id_categorie = cat.id_categorie
               LEFT JOIN caissier cai ON o.id_caissier = cai.id_caissier
               WHERE o.statut_de_validation = 'en attente'
-                AND NOT EXISTS (
-                    SELECT 1 FROM transfert_caisse t
-                    WHERE t.id_operation_entree = o.id_operation
-                )
+                AND " . conditionOperationEnAttenteAValider('o') . "
               ORDER BY o.date_heure DESC";
 
     $req = $connexion->prepare($query);
@@ -529,13 +556,13 @@ function obtenirResumeCaisse($idCaisse) {
     global $connexion;
 
     $query = "SELECT COUNT(o.id_operation) AS nombre_operations,
-                     (SUM(CASE WHEN o.statut_de_validation = 'en attente'
+                     (COALESCE(SUM(CASE WHEN o.statut_de_validation = 'en attente'
                                   AND NOT EXISTS (
                                       SELECT 1 FROM transfert_caisse t
                                       WHERE t.id_operation_sortie = o.id_operation
                                          OR t.id_operation_entree = o.id_operation
                                          OR t.id_operation_depense = o.id_operation
-                                  ) THEN 1 ELSE 0 END)
+                                  ) THEN 1 ELSE 0 END), 0)
                       + (SELECT COUNT(*)
                          FROM transfert_caisse t
                          INNER JOIN operation os ON os.id_operation = t.id_operation_sortie
@@ -659,6 +686,47 @@ function obtenirNombreOperationsAssociees($type, $id) {
     );
     $req->execute($relation['parametres']);
     return (int) $req->fetchColumn();
+}
+
+function obtenirStatistiquesOperationsUtilisateurs() {
+    global $connexion;
+
+    $statistiques = ['saisies' => [], 'associees' => []];
+    $req = $connexion->query(
+        "SELECT saisi_par_role AS role, saisi_par_id AS id_utilisateur, COUNT(*) AS nombre
+         FROM operation
+         WHERE saisi_par_role IN ('administrateur', 'caissier', 'responsable')
+           AND saisi_par_id IS NOT NULL
+         GROUP BY saisi_par_role, saisi_par_id"
+    );
+    foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        $statistiques['saisies'][$ligne['role']][(int) $ligne['id_utilisateur']] = (int) $ligne['nombre'];
+    }
+
+    $req = $connexion->query(
+        "SELECT role, id_utilisateur, COUNT(DISTINCT id_operation) AS nombre
+         FROM (
+             SELECT 'administrateur' AS role, id_admin AS id_utilisateur, id_operation
+             FROM operation WHERE id_admin IS NOT NULL
+             UNION ALL
+             SELECT 'caissier' AS role, id_caissier AS id_utilisateur, id_operation
+             FROM operation WHERE id_caissier IS NOT NULL
+             UNION ALL
+             SELECT 'responsable' AS role, id_responsable AS id_utilisateur, id_operation
+             FROM operation WHERE id_responsable IS NOT NULL
+             UNION ALL
+             SELECT saisi_par_role AS role, saisi_par_id AS id_utilisateur, id_operation
+             FROM operation
+             WHERE saisi_par_role IN ('administrateur', 'caissier', 'responsable')
+               AND saisi_par_id IS NOT NULL
+         ) operations_associees
+         GROUP BY role, id_utilisateur"
+    );
+    foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        $statistiques['associees'][$ligne['role']][(int) $ligne['id_utilisateur']] = (int) $ligne['nombre'];
+    }
+
+    return $statistiques;
 }
 
 function verifierSchemaMinimum() {
@@ -989,36 +1057,64 @@ function renouvelerSessionApresChangementMotDePasse() {
     unset($_SESSION['admin_csrf_token'], $_SESSION['csrf_token']);
 }
 
-// Génère la référence suivante en reprenant le préfixe et le format de la première caisse.
-function genererReferenceCaisse() {
+function acquerirVerrouReference($nomVerrou) {
     global $connexion;
 
-    $verrou = 'caissepro-reference-caisse';
-    $connexion->exec("DO GET_LOCK(" . $connexion->quote($verrou) . ", 10)");
+    $req = $connexion->prepare('SELECT GET_LOCK(?, 10)');
+    $req->execute([$nomVerrou]);
+    if ((string) $req->fetchColumn() !== '1') {
+        throw new RuntimeException('La génération des références est momentanément indisponible. Réessayez.');
+    }
+}
+
+function libererVerrouReference($nomVerrou) {
+    global $connexion;
+
     try {
-        $premiereReference = $connexion->query(
-            "SELECT reference FROM caisse ORDER BY id_caisse ASC LIMIT 1"
-        )->fetchColumn();
-
-        if ($premiereReference === false || !preg_match('/^(.*?)(\d+)$/', (string) $premiereReference, $correspondance)) {
-            $prefixe = 'CSE-';
-            $largeur = 3;
-        } else {
-            $prefixe = $correspondance[1];
-            $largeur = strlen($correspondance[2]);
+        $req = $connexion->prepare('SELECT RELEASE_LOCK(?)');
+        $req->execute([$nomVerrou]);
+        if ((string) $req->fetchColumn() !== '1') {
+            error_log('[CaissePro] Impossible de confirmer la libération du verrou de référence.');
         }
+    } catch (Throwable $erreur) {
+        error_log('[CaissePro] Échec de la libération du verrou de référence.');
+    }
+}
 
-        $req = $connexion->prepare("SELECT reference FROM caisse WHERE reference LIKE ?");
-        $req->execute([$prefixe . '%']);
-        $numeroMax = 0;
-        foreach ($req->fetchAll(PDO::FETCH_COLUMN) as $reference) {
-            if (preg_match('/^' . preg_quote($prefixe, '/') . '(\d+)$/', (string) $reference, $numero)) {
-                $numeroMax = max($numeroMax, (int) $numero[1]);
-            }
+function calculerReferenceCaisseSuivante() {
+    global $connexion;
+
+    $premiereReference = $connexion->query(
+        "SELECT reference FROM caisse ORDER BY id_caisse ASC LIMIT 1"
+    )->fetchColumn();
+
+    if ($premiereReference === false || !preg_match('/^(.*?)(\d+)$/', (string) $premiereReference, $correspondance)) {
+        $prefixe = 'CSE-';
+        $largeur = 3;
+    } else {
+        $prefixe = $correspondance[1];
+        $largeur = strlen($correspondance[2]);
+    }
+
+    $req = $connexion->prepare("SELECT reference FROM caisse WHERE reference LIKE ?");
+    $req->execute([$prefixe . '%']);
+    $numeroMax = 0;
+    foreach ($req->fetchAll(PDO::FETCH_COLUMN) as $reference) {
+        if (preg_match('/^' . preg_quote($prefixe, '/') . '(\d+)$/', (string) $reference, $numero)) {
+            $numeroMax = max($numeroMax, (int) $numero[1]);
         }
-        return $prefixe . str_pad((string) ($numeroMax + 1), $largeur, '0', STR_PAD_LEFT);
+    }
+    return $prefixe . str_pad((string) ($numeroMax + 1), $largeur, '0', STR_PAD_LEFT);
+}
+
+// Génère la référence suivante en reprenant le préfixe et le format de la première caisse.
+function genererReferenceCaisse() {
+    $verrou = 'caissepro-reference-caisse';
+    acquerirVerrouReference($verrou);
+    try {
+        return calculerReferenceCaisseSuivante();
     } finally {
-        $connexion->exec("DO RELEASE_LOCK(" . $connexion->quote($verrou) . ")");
+        libererVerrouReference($verrou);
     }
 }
 
@@ -1026,7 +1122,6 @@ function genererReferenceCaisse() {
 function creerCaisse($nom, $idAdmin, $idCaissier = null, $idResponsable = null) {
     global $connexion;
 
-    $reference = genererReferenceCaisse();
     $nom = trim((string) $nom);
     if ($nom === '') {
         throw new InvalidArgumentException('Le nom de la caisse est obligatoire.');
@@ -1040,34 +1135,41 @@ function creerCaisse($nom, $idAdmin, $idCaissier = null, $idResponsable = null) 
         verifierUtilisateurActif('responsable', $idResponsable);
     }
 
-    $connexion->beginTransaction();
+    $verrou = 'caissepro-reference-caisse';
+    acquerirVerrouReference($verrou);
     try {
-        $req = $connexion->prepare(
-            "INSERT INTO caisse (reference, nom, date_creation, date_fermeture, id_admin, etat)
-             VALUES (?, ?, CURDATE(), NULL, ?, 'Activée')"
-        );
-        $req->execute([$reference, $nom, (int) $idAdmin]);
-        $idCaisse = (int) $connexion->lastInsertId();
+        $reference = calculerReferenceCaisseSuivante();
+        $connexion->beginTransaction();
+        try {
+            $req = $connexion->prepare(
+                "INSERT INTO caisse (reference, nom, date_creation, date_fermeture, id_admin, etat)
+                 VALUES (?, ?, CURDATE(), NULL, ?, 'Activée')"
+            );
+            $req->execute([$reference, $nom, (int) $idAdmin]);
+            $idCaisse = (int) $connexion->lastInsertId();
 
-        if ($idCaissier !== null) {
-            $req = $connexion->prepare(
-                "INSERT INTO caisse_caissier (id_caisse, id_caissier) VALUES (?, ?)"
-            );
-            $req->execute([$idCaisse, $idCaissier]);
+            if ($idCaissier !== null) {
+                $req = $connexion->prepare(
+                    "INSERT INTO caisse_caissier (id_caisse, id_caissier) VALUES (?, ?)"
+                );
+                $req->execute([$idCaisse, $idCaissier]);
+            }
+            if ($idResponsable !== null) {
+                $req = $connexion->prepare(
+                    "INSERT INTO caisse_responsable (id_caisse, id_responsable) VALUES (?, ?)"
+                );
+                $req->execute([$idCaisse, $idResponsable]);
+            }
+            $connexion->commit();
+            return $idCaisse;
+        } catch (Throwable $erreur) {
+            if ($connexion->inTransaction()) {
+                $connexion->rollBack();
+            }
+            throw $erreur;
         }
-        if ($idResponsable !== null) {
-            $req = $connexion->prepare(
-                "INSERT INTO caisse_responsable (id_caisse, id_responsable) VALUES (?, ?)"
-            );
-            $req->execute([$idCaisse, $idResponsable]);
-        }
-        $connexion->commit();
-        return $idCaisse;
-    } catch (Throwable $erreur) {
-        if ($connexion->inTransaction()) {
-            $connexion->rollBack();
-        }
-        throw $erreur;
+    } finally {
+        libererVerrouReference($verrou);
     }
 }
 
@@ -1079,9 +1181,15 @@ function modifierCaisse($idCaisse, $nom, $idCaissier = null, $idResponsable = nu
     if ($nom === '') {
         throw new InvalidArgumentException('Le nom de la caisse est obligatoire.');
     }
-    $idCaisse = (int) $idCaisse;
+    $idCaisse = filter_var($idCaisse, FILTER_VALIDATE_INT);
+    if ($idCaisse === false || $idCaisse <= 0) {
+        throw new InvalidArgumentException('Identifiant de caisse invalide.');
+    }
     $normaliserIds = static function ($valeurs) {
-        if ($valeurs === null || $valeurs === '') {
+        if ($valeurs === null) {
+            return null;
+        }
+        if ($valeurs === '') {
             return [];
         }
         if (!is_array($valeurs)) {
@@ -1089,47 +1197,71 @@ function modifierCaisse($idCaisse, $nom, $idCaissier = null, $idResponsable = nu
         }
         $ids = [];
         foreach ($valeurs as $valeur) {
-            if (is_int($valeur) || (is_string($valeur) && ctype_digit($valeur))) {
-                $id = (int) $valeur;
-                if ($id > 0) {
-                    $ids[$id] = $id;
-                }
+            if (!is_int($valeur) && (!is_string($valeur) || !ctype_digit($valeur))) {
+                throw new InvalidArgumentException('Une affiliation sélectionnée est invalide.');
             }
+            $id = (int) $valeur;
+            if ($id <= 0) {
+                throw new InvalidArgumentException('Une affiliation sélectionnée est invalide.');
+            }
+            $ids[$id] = $id;
         }
         return array_values($ids);
     };
     $idsCaissiers = $normaliserIds($idCaissier);
     $idsResponsables = $normaliserIds($idResponsable);
-    verifierCaisseActive($idCaisse);
-    foreach ($idsCaissiers as $idUtilisateur) {
-        verifierUtilisateurActif('caissier', $idUtilisateur);
-    }
-    foreach ($idsResponsables as $idUtilisateur) {
-        verifierUtilisateurActif('responsable', $idUtilisateur);
-    }
 
     $connexion->beginTransaction();
     try {
+        $req = $connexion->prepare("SELECT etat FROM caisse WHERE id_caisse = ? FOR UPDATE");
+        $req->execute([$idCaisse]);
+        $etatCaisse = $req->fetchColumn();
+        if ($etatCaisse === false || !etatGestionActif($etatCaisse)) {
+            throw new RuntimeException('Cette caisse est introuvable ou inactive.');
+        }
+
         $req = $connexion->prepare("UPDATE caisse SET nom = ? WHERE id_caisse = ?");
         $req->execute([$nom, $idCaisse]);
 
-        $req = $connexion->prepare("DELETE FROM caisse_caissier WHERE id_caisse = ?");
-        $req->execute([$idCaisse]);
-        foreach ($idsCaissiers as $idUtilisateur) {
-            $req = $connexion->prepare(
-                "INSERT IGNORE INTO caisse_caissier (id_caisse, id_caissier) VALUES (?, ?)"
-            );
-            $req->execute([$idCaisse, $idUtilisateur]);
-        }
+        $reconcilierAffiliations = static function ($table, $colonne, $role, $idsSouhaites) use ($connexion, $idCaisse) {
+            if ($idsSouhaites === null) {
+                return;
+            }
 
-        $req = $connexion->prepare("DELETE FROM caisse_responsable WHERE id_caisse = ?");
-        $req->execute([$idCaisse]);
-        foreach ($idsResponsables as $idUtilisateur) {
             $req = $connexion->prepare(
-                "INSERT IGNORE INTO caisse_responsable (id_caisse, id_responsable) VALUES (?, ?)"
+                "SELECT `$colonne` FROM `$table` WHERE id_caisse = ? FOR UPDATE"
             );
-            $req->execute([$idCaisse, $idUtilisateur]);
-        }
+            $req->execute([$idCaisse]);
+            $idsActuels = array_map('intval', $req->fetchAll(PDO::FETCH_COLUMN));
+            $idsActuelsIndex = array_fill_keys($idsActuels, true);
+
+            foreach ($idsSouhaites as $idUtilisateur) {
+                if (!isset($idsActuelsIndex[$idUtilisateur])) {
+                    verifierUtilisateurActif($role, $idUtilisateur);
+                }
+            }
+
+            foreach ($idsActuels as $idUtilisateur) {
+                if (!in_array($idUtilisateur, $idsSouhaites, true)) {
+                    $req = $connexion->prepare(
+                        "DELETE FROM `$table` WHERE id_caisse = ? AND `$colonne` = ?"
+                    );
+                    $req->execute([$idCaisse, $idUtilisateur]);
+                }
+            }
+
+            foreach ($idsSouhaites as $idUtilisateur) {
+                if (!isset($idsActuelsIndex[$idUtilisateur])) {
+                    $req = $connexion->prepare(
+                        "INSERT INTO `$table` (id_caisse, `$colonne`) VALUES (?, ?)"
+                    );
+                    $req->execute([$idCaisse, $idUtilisateur]);
+                }
+            }
+        };
+        $reconcilierAffiliations('caisse_caissier', 'id_caissier', 'caissier', $idsCaissiers);
+        $reconcilierAffiliations('caisse_responsable', 'id_responsable', 'responsable', $idsResponsables);
+
         $connexion->commit();
         return true;
     } catch (Throwable $erreur) {
@@ -1559,21 +1691,25 @@ function reactiverUtilisateur($role, $id) {
     return modifierEtatElementGestion($role, $id, true);
 }
 
-// Génère une référence d'opération non utilisée.
-function genererReferenceOperation() {
+function calculerReferenceOperationSuivante() {
     global $connexion;
 
+    $req = $connexion->query(
+        "SELECT COALESCE(MAX(CAST(SUBSTRING(reference, 4) AS UNSIGNED)), 1000) + 1
+         FROM operation WHERE reference LIKE 'OP-%'"
+    );
+    $numero = (int) $req->fetchColumn();
+    return 'OP-' . str_pad((string) $numero, 4, '0', STR_PAD_LEFT);
+}
+
+// Génère une référence de consultation; les créations gardent le verrou jusqu'au commit.
+function genererReferenceOperation() {
     $verrou = 'caissepro-reference-operation';
-    $connexion->exec("DO GET_LOCK(" . $connexion->quote($verrou) . ", 10)");
+    acquerirVerrouReference($verrou);
     try {
-        $req = $connexion->query(
-            "SELECT COALESCE(MAX(CAST(SUBSTRING(reference, 4) AS UNSIGNED)), 1000) + 1
-             FROM operation WHERE reference LIKE 'OP-%'"
-        );
-        $numero = (int) $req->fetchColumn();
-        return 'OP-' . str_pad((string) $numero, 4, '0', STR_PAD_LEFT);
+        return calculerReferenceOperationSuivante();
     } finally {
-        $connexion->exec("DO RELEASE_LOCK(" . $connexion->quote($verrou) . ")");
+        libererVerrouReference($verrou);
     }
 }
 
@@ -1663,8 +1799,10 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
         }
     }
 
-    $connexion->beginTransaction();
+    $verrou = 'caissepro-reference-operation';
+    acquerirVerrouReference($verrou);
     try {
+        $connexion->beginTransaction();
         verifierUtilisateurActif($role, $idUtilisateur, true);
 
         $caissesAVerrouiller = [$idCaisse];
@@ -1734,7 +1872,7 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
                      VALUES (?, ?, ?, NOW(), 'en attente', NULL, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             $reqOperation->execute([
-                genererReferenceOperation(),
+                calculerReferenceOperationSuivante(),
                 'Transfert sortant vers ' . $nomDestination,
                 $montantTransfert,
                 $role,
@@ -1749,7 +1887,7 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
             $idOperationSortie = (int) $connexion->lastInsertId();
 
             $reqOperation->execute([
-                genererReferenceOperation(),
+                calculerReferenceOperationSuivante(),
                 'Transfert entrant depuis ' . $nomSource,
                 $montantTransfert,
                 $role,
@@ -1772,7 +1910,7 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
              VALUES (?, ?, ?, NOW(), 'en attente', NULL, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         $req->execute([
-            genererReferenceOperation(),
+            calculerReferenceOperationSuivante(),
             $motif,
             $montant,
             $role,
@@ -1807,6 +1945,8 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
             $connexion->rollBack();
         }
         throw $erreur;
+    } finally {
+        libererVerrouReference($verrou);
     }
 }
 
@@ -1842,15 +1982,17 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
     $idUtilisateur = (int) ($_SESSION['id'] ?? 0);
     if ($idUtilisateur <= 0
         || !in_array($role, ['administrateur', 'caissier', 'responsable'], true)) {
-        throw new RuntimeException('Utilisateur non autorisé à demander un transfert.');
+        throw new DomainException('Utilisateur non autorisé à demander un transfert.');
     }
 
     $idAdmin = $role === 'administrateur' ? $idUtilisateur : null;
     $idCaissier = $role === 'caissier' ? $idUtilisateur : null;
     $idResponsable = $role === 'responsable' ? $idUtilisateur : null;
 
-    $connexion->beginTransaction();
+    $verrou = 'caissepro-reference-operation';
+    acquerirVerrouReference($verrou);
     try {
+        $connexion->beginTransaction();
         verifierUtilisateurActif($role, $idUtilisateur, true);
 
         $idsCaisses = [$idCaisseSource, $idCaisseDestination];
@@ -1874,7 +2016,7 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
             );
             $req->execute([$idCaisseSource, $idCaisseDestination, $idUtilisateur]);
             if ((int) $req->fetchColumn() !== 2) {
-                throw new RuntimeException('Vous devez être affilié aux deux caisses pour demander ce transfert.');
+                throw new DomainException('Vous devez être affilié aux deux caisses pour demander ce transfert.');
             }
         }
 
@@ -1896,7 +2038,7 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
              VALUES (?, ?, ?, NOW(), 'en attente', NULL, ?, ?, ?, ?, ?, ?, NULL, ?)"
         );
         $reqOperation->execute([
-            genererReferenceOperation(),
+            calculerReferenceOperationSuivante(),
             'Transfert sortant vers ' . $nomDestination,
             $montant,
             $role,
@@ -1910,7 +2052,7 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
         $idOperationSortie = (int) $connexion->lastInsertId();
 
         $reqOperation->execute([
-            genererReferenceOperation(),
+            calculerReferenceOperationSuivante(),
             'Transfert entrant depuis ' . $nomSource,
             $montant,
             $role,
@@ -1938,6 +2080,8 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
             $connexion->rollBack();
         }
         throw $erreur;
+    } finally {
+        libererVerrouReference($verrou);
     }
 }
 

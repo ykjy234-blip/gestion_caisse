@@ -113,8 +113,23 @@ try {
             throw new InvalidArgumentException('Action non reconnue.');
     }
 } catch (Throwable $erreur) {
-    // Rend l'erreur disponible dans la session pour l'afficher sur la page de retour.
-    $_SESSION['message_erreur'] = $erreur->getMessage();
+    // Keep business validation messages visible without exposing database or runtime errors.
+    $erreurTechnique = $erreur instanceof PDOException
+        || !($erreur instanceof InvalidArgumentException
+            || $erreur instanceof RuntimeException
+            || $erreur instanceof DomainException);
+    if ($erreurTechnique) {
+        error_log('[CaissePro] Échec du traitement caissier : ' . get_class($erreur) . ' - ' . $erreur->getMessage());
+        $_SESSION['message_erreur'] = 'Une erreur technique est survenue. Veuillez réessayer.';
+    } else {
+        $_SESSION['message_erreur'] = $erreur->getMessage();
+    }
+    $ajaxHttpStatus = $erreurTechnique ? 500 : 422;
+    if ($ajaxTransfert && $erreur instanceof DomainException) {
+        $ajaxHttpStatus = 403;
+    } elseif ($ajaxTransfert && stripos($erreur->getMessage(), 'solde') !== false) {
+        $ajaxHttpStatus = 409;
+    }
     // Préserve les champs de l'opération saisie afin de faciliter la correction après une erreur.
     if ($action === 'creer_operation') {
         $_SESSION['caissier_operation_form'] = array_intersect_key(
@@ -134,7 +149,7 @@ if ($ajaxTransfert) {
     $message = $_SESSION['message_succes'] ?? $_SESSION['message_erreur'] ?? 'La demande de transfert n’a pas pu être traitée.';
     $succes = isset($_SESSION['message_succes']);
     unset($_SESSION['message_succes'], $_SESSION['message_erreur']);
-    http_response_code($succes ? 200 : 422);
+    http_response_code($succes ? 200 : ($ajaxHttpStatus ?? 422));
     header('Content-Type: application/json; charset=utf-8');
     echo json_encode(['success' => $succes, 'message' => $message], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;

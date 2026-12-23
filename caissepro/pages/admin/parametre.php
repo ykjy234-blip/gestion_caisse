@@ -51,7 +51,7 @@ $changementObligatoire = !empty($_SESSION['must_change_password']);
                 <label for="mdp-actuel">Mot de passe actuel</label>
                 <div class="champ-password">
                   <input type="password" id="mdp-actuel" name="mdp_actuel" autocomplete="current-password" required/>
-                  <span class="icone-password" onclick="voirPassword(this)">
+                  <span class="icone-password" data-password-toggle role="button" tabindex="0">
                 <i class="fa-solid fa-eye"></i>
               </span>
                 </div>
@@ -60,7 +60,7 @@ $changementObligatoire = !empty($_SESSION['must_change_password']);
                 <label for="mdp-nouveau">Nouveau mot de passe</label>
                 <div class="champ-password">
                   <input type="password" id="mdp-nouveau" name="mdp_nouveau" autocomplete="new-password" minlength="12" required/>
-                  <span class="icone-password" onclick="voirPassword(this)">
+                  <span class="icone-password" data-password-toggle role="button" tabindex="0">
                 <i class="fa-solid fa-eye"></i>
               </span>
                 </div>
@@ -69,7 +69,7 @@ $changementObligatoire = !empty($_SESSION['must_change_password']);
                 <label for="mdp-confirmation">Confirmer le mot de passe</label>
                 <div class="champ-password">
                   <input type="password" id="mdp-confirmation" name="mdp_confirmation" autocomplete="new-password" minlength="12" required/>
-                  <span class="icone-password" onclick="voirPassword(this)">
+                  <span class="icone-password" data-password-toggle role="button" tabindex="0">
                 <i class="fa-solid fa-eye"></i>
               </span>
                 </div>

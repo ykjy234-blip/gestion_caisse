@@ -7,6 +7,7 @@ $statut = is_string($statutParam) && in_array($statutParam, ['actif', 'inactif']
     ? $statutParam
     : '';
 $caissiers = rechercherCaissiersResponsable((int) $_SESSION['id'], $recherche, $statut);
+$resumesCaissiers = [];
 ?>
 <div class="entete"><div class="titre-tb"><h2><i class="fa-solid fa-users" aria-hidden="true"></i> Mes caissiers</h2><p class="pp">Une ligne par caisse attribuée au caissier</p></div></div>
 <section class="liste-utilisateurs liste-caissiers">
@@ -29,6 +30,7 @@ $caissiers = rechercherCaissiersResponsable((int) $_SESSION['id'], $recherche, $
       $idCaisse = (int) $caissier['id_caisse'];
       $idDetailCaissier = 'detail-caissier-' . $idCaissier . '-' . $idCaisse;
       $resume = obtenirResumeCaissierResponsable((int) $_SESSION['id'], $idCaissier, $idCaisse);
+      $resumesCaissiers[$idCaissier][$idCaisse] = $resume;
       $initiales = mb_strtoupper(mb_substr($caissier['prenom'], 0, 1) . mb_substr($caissier['nom'], 0, 1));
       $solde = (float) $resume['entrees'] - (float) $resume['sorties'];
       $caissierActif = caissierResponsableActif($caissier);
@@ -50,9 +52,9 @@ $caissiers = rechercherCaissiersResponsable((int) $_SESSION['id'], $recherche, $
     $idCaissier = (int) $caissier['id_caissier'];
     $idCaisse = (int) $caissier['id_caisse'];
     $idDetailCaissier = 'detail-caissier-' . $idCaissier . '-' . $idCaisse;
-    $resume = obtenirResumeCaissierResponsable((int) $_SESSION['id'], $idCaissier, $idCaisse);
-    $operations = obtenirOperationsCaissierResponsable((int) $_SESSION['id'], $idCaissier, $idCaisse);
-    $derniere = obtenirDerniereOperationCaissier((int) $_SESSION['id'], $idCaissier, $idCaisse);
+    $resume = $resumesCaissiers[$idCaissier][$idCaisse];
+    $operations = obtenirOperationsCaissierResponsable((int) $_SESSION['id'], $idCaissier, $idCaisse, 10);
+    $derniere = $operations[0] ?? null;
     $initiales = mb_strtoupper(mb_substr($caissier['prenom'], 0, 1) . mb_substr($caissier['nom'], 0, 1));
     $caissierActif = caissierResponsableActif($caissier);
   ?>

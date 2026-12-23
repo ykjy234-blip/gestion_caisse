@@ -24,9 +24,9 @@ $changementObligatoire = !empty($_SESSION['must_change_password']);
       <form action="" method="post">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
         <input type="hidden" name="action" value="modifier_mot_de_passe">
-        <div class="champ-param"><label for="mdp-actuel">Mot de passe actuel</label><div class="champ-password"><input type="password" id="mdp-actuel" name="mdp_actuel" autocomplete="current-password" required><span class="icone-password" onclick="voirPassword(this)"><i class="fa-solid fa-eye"></i></span></div></div>
-        <div class="champ-param"><label for="mdp-nouveau">Nouveau mot de passe</label><div class="champ-password"><input type="password" id="mdp-nouveau" name="mdp_nouveau" autocomplete="new-password" minlength="12" required><span class="icone-password" onclick="voirPassword(this)"><i class="fa-solid fa-eye"></i></span></div></div>
-        <div class="champ-param"><label for="mdp-confirmation">Confirmer le mot de passe</label><div class="champ-password"><input type="password" id="mdp-confirmation" name="mdp_confirmation" autocomplete="new-password" minlength="12" required><span class="icone-password" onclick="voirPassword(this)"><i class="fa-solid fa-eye"></i></span></div></div>
+        <div class="champ-param"><label for="mdp-actuel">Mot de passe actuel</label><div class="champ-password"><input type="password" id="mdp-actuel" name="mdp_actuel" autocomplete="current-password" required><span class="icone-password" data-password-toggle role="button" tabindex="0"><i class="fa-solid fa-eye"></i></span></div></div>
+        <div class="champ-param"><label for="mdp-nouveau">Nouveau mot de passe</label><div class="champ-password"><input type="password" id="mdp-nouveau" name="mdp_nouveau" autocomplete="new-password" minlength="12" required><span class="icone-password" data-password-toggle role="button" tabindex="0"><i class="fa-solid fa-eye"></i></span></div></div>
+        <div class="champ-param"><label for="mdp-confirmation">Confirmer le mot de passe</label><div class="champ-password"><input type="password" id="mdp-confirmation" name="mdp_confirmation" autocomplete="new-password" minlength="12" required><span class="icone-password" data-password-toggle role="button" tabindex="0"><i class="fa-solid fa-eye"></i></span></div></div>
         <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
       </form>
     </section>

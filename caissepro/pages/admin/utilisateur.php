@@ -2,6 +2,7 @@
 $caissiers = obtenirCaissiers('tous');
 $responsables = obtenirResponsables('tous');
 $administrateurs = obtenirAdministrateurs('tous');
+$statistiquesOperations = obtenirStatistiquesOperationsUtilisateurs();
 $utilisateurs = array_merge(
     array_map(function ($u) { $u['role'] = 'caissier'; return $u; }, $caissiers),
     array_map(function ($u) { $u['role'] = 'responsable'; return $u; }, $responsables)
@@ -28,9 +29,7 @@ $utilisateurs = array_merge(
       <?php foreach ($utilisateurs as $utilisateur):
         $cle = $utilisateur['role'] === 'caissier' ? 'id_caissier' : 'id_responsable';
         $id = (int) $utilisateur[$cle];
-        $nombre = $utilisateur['role'] === 'caissier'
-            ? obtenirNombreOperationsCaissier($id)
-            : obtenirNombreOperationsResponsable($id);
+        $nombre = $statistiquesOperations['saisies'][$utilisateur['role']][$id] ?? 0;
         $initiales = mb_strtoupper(mb_substr($utilisateur['prenom'], 0, 1) . mb_substr($utilisateur['nom'], 0, 1));
         $accesActif = etatGestionActif($utilisateur['etat']) && $utilisateur['statut'] === 'Actif';
         $libelleAcces = $accesActif ? $utilisateur['statut'] : 'Inactif';
@@ -56,7 +55,7 @@ $utilisateurs = array_merge(
       <div class="param-ligne"><div class="champ-param"><label for="ajout-prenom">Prénom</label><input type="text" id="ajout-prenom" name="prenom" required /></div><div class="champ-param"><label for="ajout-nom">Nom</label><input type="text" id="ajout-nom" name="nom" required /></div></div>
       <div class="champ-param"><label for="ajout-email">Email</label><input type="email" id="ajout-email" name="email" required /></div>
       <div class="param-ligne"><div class="champ-param"><label for="ajout-role">Rôle</label><select id="ajout-role" name="role"><option value="caissier">Caissier</option><option value="responsable">Responsable</option></select></div><div class="champ-param"><label for="ajout-statut">Statut</label><select id="ajout-statut" name="statut"><option value="Actif">Actif</option><option value="Inactif">Inactif</option></select></div></div>
-      <div class="champ-param"><label for="ajout-mdp">Mot de passe temporaire</label><div class="champ-password"><input type="password" id="ajout-mdp" name="mot_de_passe" minlength="12" required /><span class="icone-password"><i class="fa-solid fa-eye"></i></span></div></div>
+      <div class="champ-param"><label for="ajout-mdp">Mot de passe temporaire</label><div class="champ-password"><input type="password" id="ajout-mdp" name="mot_de_passe" minlength="12" required /><span class="icone-password" data-password-toggle role="button" tabindex="0"><i class="fa-solid fa-eye"></i></span></div></div>
       <div class="modal-pied"><a class="btn-modifier" href="#utilisateurs">Annuler</a><button type="submit" class="btn-enregistrer"><i class="fa-solid fa-user-plus" aria-hidden="true"></i> Créer l’utilisateur</button></div>
     </form>
   </div>
@@ -65,10 +64,8 @@ $utilisateurs = array_merge(
   $role = $utilisateur['role'];
   $cle = $role === 'caissier' ? 'id_caissier' : 'id_responsable';
   $id = (int) $utilisateur[$cle];
-  $nombre = $role === 'caissier'
-    ? obtenirNombreOperationsCaissier($id)
-    : obtenirNombreOperationsResponsable($id);
-  $aDesOperations = obtenirNombreOperationsAssociees($role, $id) > 0;
+  $nombre = $statistiquesOperations['saisies'][$role][$id] ?? 0;
+  $aDesOperations = ($statistiquesOperations['associees'][$role][$id] ?? 0) > 0;
 ?>
   <div class="modal-fond" id="modifier-utilisateur-<?= $role ?>-<?= $id ?>" role="dialog" aria-modal="true" aria-labelledby="titre-modif-user-<?= $role ?>-<?= $id ?>">
     <a class="modal-arriere" href="#utilisateurs" aria-label="Fermer"></a>
@@ -115,7 +112,7 @@ $utilisateurs = array_merge(
     <?php else: ?>
       <?php foreach ($administrateurs as $administrateur):
         $id = (int) $administrateur['id_admin'];
-        $nombre = obtenirNombreOperationsAdministrateur($id);
+        $nombre = $statistiquesOperations['saisies']['administrateur'][$id] ?? 0;
         $initiales = mb_strtoupper(mb_substr($administrateur['prenom'], 0, 1) . mb_substr($administrateur['nom'], 0, 1));
         $accesActif = etatGestionActif($administrateur['etat']) && $administrateur['statut'] === 'Actif';
         $libelleAcces = $accesActif ? $administrateur['statut'] : 'Inactif';
@@ -140,7 +137,7 @@ $utilisateurs = array_merge(
 
 <?php foreach ($administrateurs as $administrateur):
   $id = (int) $administrateur['id_admin'];
-  $aDesOperations = obtenirNombreOperationsAssociees('administrateur', $id) > 0;
+  $aDesOperations = ($statistiquesOperations['associees']['administrateur'][$id] ?? 0) > 0;
 ?>
   <div class="modal-fond" id="modifier-administrateur-<?= $id ?>" role="dialog" aria-modal="true" aria-labelledby="titre-modif-admin-<?= $id ?>">
     <a class="modal-arriere" href="#administrateurs" aria-label="Fermer"></a>

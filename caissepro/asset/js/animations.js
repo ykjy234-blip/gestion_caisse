@@ -653,6 +653,43 @@
     main.classList.add("cpro-reveal-ready");
     enregistrerArbre(main);
 
+    function nettoyerArbre(root) {
+      if (root.nodeType !== 1) {
+        return;
+      }
+
+      var elements = [root].concat(Array.from(root.querySelectorAll("*")));
+      elements.forEach(function (element) {
+        revealObserver.unobserve(element);
+        counterObserver.unobserve(element);
+        queuedReveals.delete(element);
+        pendingReveals.delete(element);
+        revealElements.delete(element);
+        itemElements.delete(element);
+
+        var record = counterRecords.get(element);
+        if (record) {
+          terminerCompteur(record);
+          counterRecords.delete(element);
+        }
+      });
+      revealQueue = revealQueue.filter(function (element) {
+        return element.isConnected;
+      });
+    }
+
+    var observerContenu = new MutationObserver(function (mutations) {
+      mutations.forEach(function (mutation) {
+        mutation.removedNodes.forEach(nettoyerArbre);
+        mutation.addedNodes.forEach(enregistrerArbre);
+      });
+    });
+    observerContenu.observe(main, { childList: true, subtree: true });
+
+    document.addEventListener("caissepro:content-updated", function () {
+      enregistrerArbre(main);
+    });
+
     function actualiserModeResponsive() {
       if (animationOperationDesactivee()) {
         nettoyerAnimationOperation();
