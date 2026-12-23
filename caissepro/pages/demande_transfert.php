@@ -48,27 +48,6 @@ if (!is_string($statutTransfert)
     $erreursFiltresTransfert[] = 'Le statut sélectionné est invalide.';
 }
 
-$idCaisseFiltre = $_GET['id_caisse'] ?? '';
-if (!is_string($idCaisseFiltre)) {
-    $idCaisseFiltre = '';
-    $erreursFiltresTransfert[] = 'La caisse sélectionnée est invalide.';
-}
-if ($idCaisseFiltre !== '') {
-    $idCaisseValide = filter_var($idCaisseFiltre, FILTER_VALIDATE_INT);
-    $idsCaissesAccessibles = array_map(
-        static fn($caisse) => (int) $caisse['id_caisse'],
-        $caisses
-    );
-    if ($idCaisseValide === false
-        || $idCaisseValide <= 0
-        || !in_array((int) $idCaisseValide, $idsCaissesAccessibles, true)) {
-        $idCaisseFiltre = '';
-        $erreursFiltresTransfert[] = 'La caisse sélectionnée ne vous est pas accessible.';
-    } else {
-        $idCaisseFiltre = (string) $idCaisseValide;
-    }
-}
-
 $validerDateTransfert = static function ($valeur) {
     if (!is_string($valeur)) {
         return null;
@@ -86,25 +65,22 @@ $validerDateTransfert = static function ($valeur) {
     }
     return $valeur;
 };
-$dateDebutTransfert = $validerDateTransfert($_GET['date_debut'] ?? '');
-$dateFinTransfert = $validerDateTransfert($_GET['date_fin'] ?? '');
-if ($dateDebutTransfert === null || $dateFinTransfert === null) {
-    $dateDebutTransfert = '';
-    $dateFinTransfert = '';
-    $erreursFiltresTransfert[] = 'La période sélectionnée est invalide.';
-} elseif ($dateDebutTransfert !== '' && $dateFinTransfert !== ''
-    && $dateDebutTransfert > $dateFinTransfert) {
-    $dateDebutTransfert = '';
-    $dateFinTransfert = '';
-    $erreursFiltresTransfert[] = 'La date de début doit précéder la date de fin.';
+$dateTransfert = $_GET['date_transfert'] ?? '';
+if (!is_string($dateTransfert)) {
+    $dateTransfert = '';
+    $erreursFiltresTransfert[] = 'La date sélectionnée est invalide.';
+} else {
+    $dateTransfert = $validerDateTransfert($dateTransfert);
+    if ($dateTransfert === null) {
+        $dateTransfert = '';
+        $erreursFiltresTransfert[] = 'La date sélectionnée est invalide.';
+    }
 }
 
 $filtresTransfert = [
     'recherche' => $rechercheTransfert,
     'statut' => $statutTransfert,
-    'id_caisse' => $idCaisseFiltre,
-    'date_debut' => $dateDebutTransfert,
-    'date_fin' => $dateFinTransfert
+    'date_transfert' => $dateTransfert
 ];
 $historiqueTransferts = [
     'transferts' => [],
@@ -137,10 +113,9 @@ if ($cleFormulaire !== '') {
         );
     }
 }
-$determinerClasseMontantTransfert = static function (array $transfert) use ($caisses, $idCaisseFiltre) {
+$determinerClasseMontantTransfert = static function (array $transfert) use ($caisses) {
     $idCaisseSource = (int) ($transfert['id_caisse_source'] ?? 0);
     $idCaisseDestination = (int) ($transfert['id_caisse_destination'] ?? 0);
-    $idCaisseAffichee = $idCaisseFiltre !== '' ? (int) $idCaisseFiltre : $idCaisseSource;
     $caisseSourceAccessible = false;
     $caisseDestinationAccessible = false;
 
@@ -152,11 +127,7 @@ $determinerClasseMontantTransfert = static function (array $transfert) use ($cai
             || $idCaisseAccessible === $idCaisseDestination;
     }
 
-    if ($idCaisseFiltre === '' && $caisseDestinationAccessible && !$caisseSourceAccessible) {
-        $idCaisseAffichee = $idCaisseDestination;
-    }
-
-    return $idCaisseAffichee === $idCaisseDestination
+    return $caisseDestinationAccessible && !$caisseSourceAccessible
         ? 'montant-entree'
         : 'montant-sortie';
 };
@@ -208,6 +179,7 @@ $rendreTableauTransferts = static function (array $transferts) use ($determinerC
     <?php
 };
 ?>
+<div id="demande-transfert-page">
 <div class="entete">
   <div class="titre-tb">
     <h2><i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> Demande de transfert</h2>
@@ -263,9 +235,11 @@ $rendreTableauTransferts = static function (array $transferts) use ($determinerC
       <p class="pp">Transferts simples et transferts liés à une dépense.</p>
     </div>
   </div>
-  <?php foreach ($erreursFiltresTransfert as $erreurFiltre): ?>
-    <p class="erreur-filtre-transfert" role="alert"><?= htmlspecialchars($erreurFiltre, ENT_QUOTES, 'UTF-8') ?></p>
-  <?php endforeach; ?>
+  <div id="erreurs-filtres-transfert" aria-live="polite">
+    <?php foreach ($erreursFiltresTransfert as $erreurFiltre): ?>
+      <p class="erreur-filtre-transfert" role="alert"><?= htmlspecialchars($erreurFiltre, ENT_QUOTES, 'UTF-8') ?></p>
+    <?php endforeach; ?>
+  </div>
   <form class="filtres-transferts" method="get" action="index.php">
     <input type="hidden" name="page" value="transfert">
     <div class="champ-param">
@@ -282,23 +256,8 @@ $rendreTableauTransferts = static function (array $transferts) use ($determinerC
       </select>
     </div>
     <div class="champ-param">
-      <label for="transfert-caisse">Caisse source ou destinataire</label>
-      <select id="transfert-caisse" name="id_caisse">
-        <option value="">Toutes les caisses accessibles</option>
-        <?php foreach ($caisses as $caisse): ?>
-          <option value="<?= (int) $caisse['id_caisse'] ?>" <?= $idCaisseFiltre === (string) $caisse['id_caisse'] ? 'selected' : '' ?>>
-            <?= htmlspecialchars($caisse['nom'], ENT_QUOTES, 'UTF-8') ?>
-          </option>
-        <?php endforeach; ?>
-      </select>
-    </div>
-    <div class="champ-param">
-      <label for="transfert-date-debut">Depuis le</label>
-      <input type="date" id="transfert-date-debut" name="date_debut" value="<?= htmlspecialchars($dateDebutTransfert, ENT_QUOTES, 'UTF-8') ?>">
-    </div>
-    <div class="champ-param">
-      <label for="transfert-date-fin">Jusqu'au</label>
-      <input type="date" id="transfert-date-fin" name="date_fin" value="<?= htmlspecialchars($dateFinTransfert, ENT_QUOTES, 'UTF-8') ?>">
+      <label for="transfert-date">Date</label>
+      <input type="date" id="transfert-date" name="date_transfert" value="<?= htmlspecialchars($dateTransfert, ENT_QUOTES, 'UTF-8') ?>">
     </div>
     <div class="actions-filtres-transferts">
       <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i> Rechercher</button>
@@ -306,32 +265,32 @@ $rendreTableauTransferts = static function (array $transferts) use ($determinerC
     </div>
   </form>
 
-  <?php $rendreTableauTransferts($historiqueTransferts['transferts']); ?>
+  <div id="transferts-resultats" aria-live="polite">
+    <?php $rendreTableauTransferts($historiqueTransferts['transferts']); ?>
 
-  <?php
-  $totalPagesTransfert = (int) $historiqueTransferts['total_pages'];
-  $parametresPagination = [
-      'page' => 'transfert',
-      'recherche' => $rechercheTransfert,
-      'statut' => $statutTransfert,
-      'id_caisse' => $idCaisseFiltre,
-      'date_debut' => $dateDebutTransfert,
-      'date_fin' => $dateFinTransfert
-  ];
-  ?>
-  <div class="pagination-transferts">
-    <p>
-      <?= count($historiqueTransferts['transferts']) ?> transfert(s) affiché(s) sur
-      <?= (int) $historiqueTransferts['total'] ?> au total
-      <?= $totalPagesTransfert > 1 ? '— les plus récents en premier' : '— tous les transferts sont affichés' ?>
-    </p>
-    <?php if ($totalPagesTransfert > 1): ?>
-      <?php
-      $parametresPagination['p'] = 2;
-      $lienModalTransfert = 'index.php?' . http_build_query($parametresPagination) . '#historique-transferts-modal';
-      ?>
-      <a class="btn-modifier" href="<?= htmlspecialchars($lienModalTransfert, ENT_QUOTES, 'UTF-8') ?>">Voir plus</a>
-    <?php endif; ?>
+    <?php
+    $totalPagesTransfert = (int) $historiqueTransferts['total_pages'];
+    $parametresPagination = [
+        'page' => 'transfert',
+        'recherche' => $rechercheTransfert,
+        'statut' => $statutTransfert,
+        'date_transfert' => $dateTransfert
+    ];
+    ?>
+    <div class="pagination-transferts">
+      <p>
+        <?= count($historiqueTransferts['transferts']) ?> transfert(s) affiché(s) sur
+        <?= (int) $historiqueTransferts['total'] ?> au total
+        <?= $totalPagesTransfert > 1 ? '— les plus récents en premier' : '— tous les transferts sont affichés' ?>
+      </p>
+      <?php if ($totalPagesTransfert > 1): ?>
+        <?php
+        $parametresPagination['p'] = 2;
+        $lienModalTransfert = 'index.php?' . http_build_query($parametresPagination) . '#historique-transferts-modal';
+        ?>
+        <a class="btn-modifier" href="<?= htmlspecialchars($lienModalTransfert, ENT_QUOTES, 'UTF-8') ?>">Voir plus</a>
+      <?php endif; ?>
+    </div>
   </div>
 </section>
 <?php if ($totalPagesTransfert > 1): ?>
@@ -395,3 +354,4 @@ $rendreTableauTransferts = static function (array $transferts) use ($determinerC
     })();
   </script>
 <?php endif; ?>
+</div>

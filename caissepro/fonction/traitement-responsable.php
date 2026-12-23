@@ -17,15 +17,26 @@ if (is_string($queryString) && $queryString !== '' && !preg_match('/[\r\n]/', $q
     $destinationRetour .= '?' . $queryString;
 }
 
+$action = $_POST['action'] ?? '';
+$ajaxTransfert = ($_GET['page'] ?? '') === 'transfert'
+    && $action === 'creer_transfert_caisse'
+    && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+
 // Vérifie le jeton CSRF propre aux actions du responsable.
 if (!isset($_POST['csrf_token']) || !verifierCsrfTokenResponsable($_POST['csrf_token'])) {
     $_SESSION['message_erreur'] = 'La session du formulaire a expiré. Veuillez réessayer.';
+    if ($ajaxTransfert) {
+        unset($_SESSION['message_erreur']);
+        http_response_code(419);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'La session du formulaire a expiré. Veuillez réessayer.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
     header('Location: ' . $destinationRetour);
     exit;
 }
 
 // Identifie la commande métier demandée.
-$action = $_POST['action'] ?? '';
 
 // Centre les traitements métier et convertit leurs exceptions en messages de session.
 try {
@@ -142,6 +153,15 @@ try {
             array_flip(['libelle', 'type_flux'])
         );
     }
+}
+if ($ajaxTransfert) {
+    $message = $_SESSION['message_succes'] ?? $_SESSION['message_erreur'] ?? 'La demande de transfert n’a pas pu être traitée.';
+    $succes = isset($_SESSION['message_succes']);
+    unset($_SESSION['message_succes'], $_SESSION['message_erreur']);
+    http_response_code($succes ? 200 : 422);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => $succes, 'message' => $message], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
 }
 
 $destination = preg_replace('/#.*$/', '', $destinationRetour);

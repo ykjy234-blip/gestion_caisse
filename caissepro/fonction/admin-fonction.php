@@ -2008,13 +2008,6 @@ function obtenirHistoriqueTransfertsCaisse($role, $idUtilisateur, array $filtres
         throw new InvalidArgumentException('Le statut de transfert sélectionné est invalide.');
     }
 
-    $idCaisse = $filtres['id_caisse'] ?? '';
-    if ($idCaisse !== '' && (!is_scalar($idCaisse) || filter_var($idCaisse, FILTER_VALIDATE_INT) === false
-        || (int) $idCaisse <= 0)) {
-        throw new InvalidArgumentException('La caisse sélectionnée est invalide.');
-    }
-    $idCaisse = $idCaisse === '' ? null : (int) $idCaisse;
-
     $validerDate = static function ($date) {
         if ($date === '') {
             return true;
@@ -2028,11 +2021,9 @@ function obtenirHistoriqueTransfertsCaisse($role, $idUtilisateur, array $filtres
             && $dateFormatee->format('Y-m-d') === $date
             && ($erreurs === false || ($erreurs['warning_count'] === 0 && $erreurs['error_count'] === 0));
     };
-    $dateDebut = $filtres['date_debut'] ?? '';
-    $dateFin = $filtres['date_fin'] ?? '';
-    if (!$validerDate($dateDebut) || !$validerDate($dateFin)
-        || ($dateDebut !== '' && $dateFin !== '' && $dateDebut > $dateFin)) {
-        throw new InvalidArgumentException('La période sélectionnée est invalide.');
+    $dateTransfert = $filtres['date_transfert'] ?? '';
+    if (!$validerDate($dateTransfert)) {
+        throw new InvalidArgumentException('La date sélectionnée est invalide.');
     }
 
     $page = is_scalar($page) ? filter_var($page, FILTER_VALIDATE_INT) : false;
@@ -2072,30 +2063,15 @@ function obtenirHistoriqueTransfertsCaisse($role, $idUtilisateur, array $filtres
         $conditions[] = 'os.statut_de_validation = ?';
         $parametres[] = $statut;
     }
-    if ($idCaisse !== null) {
-        $conditions[] = '(os.id_caisse = ? OR oe.id_caisse = ?)';
-        $parametres[] = $idCaisse;
-        $parametres[] = $idCaisse;
-        if ($role !== 'administrateur') {
-            $conditions[] = "? IN (
-                                SELECT id_caisse
-                                FROM `$tableAffiliation`
-                                WHERE `$colonneUtilisateur` = ?
-                             )";
-            $parametres[] = $idCaisse;
-            $parametres[] = $idUtilisateur;
-        }
-    }
-    if ($dateDebut !== '') {
-        $conditions[] = 'os.date_heure >= ?';
-        $parametres[] = $dateDebut . ' 00:00:00';
-    }
-    if ($dateFin !== '') {
-        $dateFinExclusive = DateTimeImmutable::createFromFormat('!Y-m-d', $dateFin)
+    if ($dateTransfert !== '') {
+        $debutJournee = $dateTransfert . ' 00:00:00';
+        $finJourneeExclusive = DateTimeImmutable::createFromFormat('!Y-m-d', $dateTransfert)
             ->modify('+1 day')
             ->format('Y-m-d') . ' 00:00:00';
+        $conditions[] = 'os.date_heure >= ?';
+        $parametres[] = $debutJournee;
         $conditions[] = 'os.date_heure < ?';
-        $parametres[] = $dateFinExclusive;
+        $parametres[] = $finJourneeExclusive;
     }
     if ($recherche !== '') {
         $conditions[] = "(os.reference LIKE ?
