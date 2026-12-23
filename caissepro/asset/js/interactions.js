@@ -2,6 +2,16 @@
   "use strict";
 
   var formulairesEnCours = new WeakSet();
+  var classesAnimation = [
+    "cpro-visible",
+    "cpro-section",
+    "cpro-item",
+    "cpro-table-row",
+    "cpro-hoverable",
+    "cpro-hoverable-modal-table",
+    "cpro-hoverable-modal-host",
+    "cpro-is-loading",
+  ];
 
   function afficherErreurLocale(formulaire, message) {
     var erreur = formulaire.querySelector("[data-ajax-error]");
@@ -16,6 +26,94 @@
     erreur.textContent = message;
   }
 
+  function cleComposant(element) {
+    var classes = Array.from(element.classList)
+      .filter(function (classe) {
+        return classesAnimation.indexOf(classe) === -1;
+      })
+      .sort()
+      .join(".");
+    return element.tagName + (element.id ? "#" + element.id : "." + classes);
+  }
+
+  function htmlComposantPourComparaison(element) {
+    var copie = element.cloneNode(true);
+    var elements = [copie].concat(Array.from(copie.querySelectorAll("*")));
+
+    elements.forEach(function (elementCopie) {
+      elementCopie.classList.remove.apply(
+        elementCopie.classList,
+        classesAnimation,
+      );
+      if (!elementCopie.classList.length) {
+        elementCopie.removeAttribute("class");
+      }
+      if (elementCopie.style && elementCopie.style.removeProperty) {
+        elementCopie.style.removeProperty("--cpro-reveal-index");
+        if (!elementCopie.getAttribute("style")) {
+          elementCopie.removeAttribute("style");
+        }
+      }
+    });
+
+    return copie.outerHTML;
+  }
+
+  function actualiserComposantsPrincipaux(contenuActuel, contenuReponse, formulaireSoumis) {
+    var groupesActuels = new Map();
+    Array.from(contenuActuel.children).forEach(function (element) {
+      var cle = cleComposant(element);
+      if (!groupesActuels.has(cle)) {
+        groupesActuels.set(cle, []);
+      }
+      groupesActuels.get(cle).push(element);
+    });
+
+    var occurrencesReponse = new Map();
+    var formulaireSoumisDans = formulaireSoumis;
+    while (
+      formulaireSoumisDans &&
+      formulaireSoumisDans.parentElement !== contenuActuel
+    ) {
+      formulaireSoumisDans = formulaireSoumisDans.parentElement;
+    }
+
+    var composantsActualises = Array.from(contenuReponse.children).map(
+      function (nouveauComposant) {
+        var cle = cleComposant(nouveauComposant);
+        var occurrence = occurrencesReponse.get(cle) || 0;
+        occurrencesReponse.set(cle, occurrence + 1);
+        var groupe = groupesActuels.get(cle) || [];
+        var composantActuel = groupe[occurrence];
+
+        if (
+          composantActuel &&
+          composantActuel !== formulaireSoumisDans &&
+          htmlComposantPourComparaison(composantActuel) ===
+            htmlComposantPourComparaison(nouveauComposant)
+        ) {
+          return composantActuel;
+        }
+        return document.importNode(nouveauComposant, true);
+      },
+    );
+
+    var composantPosition = contenuActuel.firstElementChild;
+    composantsActualises.forEach(function (composant) {
+      if (composant !== composantPosition) {
+        contenuActuel.insertBefore(composant, composantPosition);
+      }
+      composantPosition = composant.nextElementSibling;
+    });
+
+    var composantsConserves = new Set(composantsActualises);
+    Array.from(contenuActuel.children).forEach(function (composant) {
+      if (!composantsConserves.has(composant)) {
+        composant.remove();
+      }
+    });
+  }
+
   function envoyerFormulaire(formulaire, boutonSoumis) {
     var ancienneErreur = formulaire.querySelector("[data-ajax-error]");
     if (ancienneErreur) {
@@ -27,6 +125,7 @@
       : formulaire.getAttribute("action");
     var url = new URL(action || window.location.href, window.location.href);
     var positionDefilement = { x: window.scrollX, y: window.scrollY };
+    var fragmentActif = window.location.hash;
 
     if (
       url.origin !== window.location.origin ||
@@ -58,11 +157,15 @@
     function restaurerBoutons() {
       boutons.forEach(function (bouton, index) {
         bouton.disabled = etatsBoutons[index];
+        bouton.classList.remove("cpro-is-loading");
       });
     }
     boutons.forEach(function (bouton) {
       bouton.disabled = true;
     });
+    if (boutonSoumis) {
+      boutonSoumis.classList.add("cpro-is-loading");
+    }
     formulaire.setAttribute("aria-busy", "true");
 
     fetch(url.href, {
@@ -121,11 +224,35 @@
           return;
         }
 
-        contenuActuel.innerHTML = contenuReponse.innerHTML;
+        contenuActuel.setAttribute("data-cpro-preserve-animations", "");
+        actualiserComposantsPrincipaux(
+          contenuActuel,
+          contenuReponse,
+          formulaire,
+        );
+        window.requestAnimationFrame(function () {
+          contenuActuel.removeAttribute("data-cpro-preserve-animations");
+        });
         if (confirmation) {
           var nouvelleAdresse = new URL(resultat.url);
+          if (!nouvelleAdresse.hash && fragmentActif) {
+            var identifiantFragment;
+            try {
+              identifiantFragment = decodeURIComponent(fragmentActif.slice(1));
+            } catch (erreur) {
+              if (!(erreur instanceof URIError)) {
+                throw erreur;
+              }
+            }
+            if (
+              identifiantFragment &&
+              documentReponse.getElementById(identifiantFragment)
+            ) {
+              nouvelleAdresse.hash = fragmentActif;
+            }
+          }
           window.history.replaceState(
-            null,
+            window.history.state,
             "",
             nouvelleAdresse.pathname +
               nouvelleAdresse.search +
@@ -148,8 +275,175 @@
         restaurerBoutons();
       })
       .then(function () {
+        if (boutonSoumis) {
+          boutonSoumis.classList.remove("cpro-is-loading");
+        }
         formulaire.removeAttribute("aria-busy");
         formulairesEnCours.delete(formulaire);
+      });
+  }
+
+  var requeteFiltresPage = null;
+  var etatsInitiauxBoutonsFiltres = new WeakMap();
+
+  function obtenirCibleFiltre(formulaire) {
+    if (formulaire.matches(".entete-op")) {
+      return ".liste-operations";
+    }
+    if (formulaire.matches(".filtres-caissiers")) {
+      return ".liste-caissiers";
+    }
+    return null;
+  }
+
+  function urlFiltresPage(formulaire) {
+    var url = new URL(
+      formulaire.action || window.location.href,
+      window.location.href,
+    );
+    new FormData(formulaire).forEach(function (valeur, cle) {
+      url.searchParams.set(cle, valeur);
+    });
+    url.hash = window.location.hash;
+    return url;
+  }
+
+  function afficherFiltresPage(
+    url,
+    cibleSelector,
+    formulaire,
+    modifierHistorique,
+  ) {
+    if (formulaire && formulairesEnCours.has(formulaire)) {
+      return;
+    }
+    if (requeteFiltresPage) {
+      requeteFiltresPage.abort();
+    }
+
+    var cible = document.querySelector(cibleSelector);
+    if (!cible) {
+      return;
+    }
+    var formulaireActuel =
+      formulaire || cible.querySelector(".entete-op, .filtres-caissiers");
+    var positionDefilement = { x: window.scrollX, y: window.scrollY };
+    var bouton = formulaireActuel
+      ? formulaireActuel.querySelector('button[type="submit"], input[type="submit"]')
+      : null;
+    if (bouton && !etatsInitiauxBoutonsFiltres.has(bouton)) {
+      etatsInitiauxBoutonsFiltres.set(bouton, bouton.disabled);
+    }
+    var boutonInitialementDesactive = bouton
+      ? etatsInitiauxBoutonsFiltres.get(bouton)
+      : false;
+    if (formulaireActuel) {
+      formulairesEnCours.add(formulaireActuel);
+      formulaireActuel.setAttribute("aria-busy", "true");
+    }
+    if (bouton) {
+      bouton.disabled = true;
+      bouton.classList.add("cpro-is-loading");
+    }
+    cible.setAttribute("aria-busy", "true");
+
+    var requete = new AbortController();
+    requeteFiltresPage = requete;
+    fetch(url.href, {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store",
+      signal: requete.signal,
+      headers: { Accept: "text/html" },
+    })
+      .then(function (reponse) {
+        return reponse.text().then(function (html) {
+          if (!reponse.ok || reponse.redirected) {
+            var documentErreur = new DOMParser().parseFromString(
+              html,
+              "text/html",
+            );
+            var messageServeur = documentErreur.querySelector(
+              ".caissepro-flash.is-error",
+            );
+            throw new Error(
+              (messageServeur && messageServeur.textContent.trim()) ||
+                (reponse.redirected
+                  ? "Le serveur a redirigé la recherche. Votre session ou vos autorisations peuvent avoir expiré."
+                  : "Les résultats n’ont pas pu être actualisés (HTTP " +
+                    reponse.status +
+                    ")."),
+            );
+          }
+          return html;
+        });
+      })
+      .then(function (html) {
+        var documentReponse = new DOMParser().parseFromString(
+          html,
+          "text/html",
+        );
+        var nouvelleCible = documentReponse.querySelector(
+          ".main-content " + cibleSelector,
+        );
+        if (!nouvelleCible) {
+          throw new Error("La réponse du serveur ne contient pas les résultats attendus.");
+        }
+
+        cible.innerHTML = nouvelleCible.innerHTML;
+        if (modifierHistorique) {
+          var etatActuel = window.history.state;
+          var etatInitial = etatActuel && typeof etatActuel === "object"
+            ? Object.assign({}, etatActuel)
+            : {};
+          etatInitial.caisseproFilterTarget = cibleSelector;
+          window.history.replaceState(
+            etatInitial,
+            "",
+            window.location.pathname +
+              window.location.search +
+              window.location.hash,
+          );
+          window.history.pushState(
+            { caisseproFilterTarget: cibleSelector },
+            "",
+            url.pathname + url.search + url.hash,
+          );
+        }
+        document.dispatchEvent(new CustomEvent("caissepro:content-updated"));
+        window.requestAnimationFrame(function () {
+          window.scrollTo(positionDefilement.x, positionDefilement.y);
+        });
+      })
+      .catch(function (erreur) {
+        if (erreur.name !== "AbortError" && formulaireActuel) {
+          afficherErreurLocale(
+            formulaireActuel,
+            erreur instanceof TypeError
+              ? "Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez."
+              : erreur.message || "Les résultats n’ont pas pu être actualisés.",
+          );
+        }
+      })
+      .then(function () {
+        if (requeteFiltresPage === requete) {
+          requeteFiltresPage = null;
+          if (bouton && bouton.isConnected) {
+            bouton.disabled = boutonInitialementDesactive;
+            bouton.classList.remove("cpro-is-loading");
+          }
+          if (bouton) {
+            etatsInitiauxBoutonsFiltres.delete(bouton);
+          }
+          if (formulaireActuel) {
+            formulaireActuel.removeAttribute("aria-busy");
+            formulairesEnCours.delete(formulaireActuel);
+          }
+          var cibleActuelle = document.querySelector(cibleSelector);
+          if (cibleActuelle) {
+            cibleActuelle.removeAttribute("aria-busy");
+          }
+        }
       });
   }
 
@@ -247,6 +541,7 @@
     }
     var requete = new AbortController();
     requeteFiltresTransfert = requete;
+    var positionDefilement = { x: window.scrollX, y: window.scrollY };
     racine.setAttribute("aria-busy", "true");
 
     return fetch(url.href, {
@@ -306,6 +601,9 @@
             dialogActuel.close("fermer");
           }
         }
+        window.requestAnimationFrame(function () {
+          window.scrollTo(positionDefilement.x, positionDefilement.y);
+        });
       })
       .catch(function (erreur) {
         if (erreur.name !== "AbortError") {
@@ -358,6 +656,9 @@
     boutons.forEach(function (bouton) {
       bouton.disabled = true;
     });
+    if (boutonSoumis) {
+      boutonSoumis.classList.add("cpro-is-loading");
+    }
     formulaire.setAttribute("aria-busy", "true");
 
     var url = new URL(formulaire.action || window.location.href, window.location.href);
@@ -366,6 +667,7 @@
       formulairesEnCours.delete(formulaire);
       boutons.forEach(function (bouton, index) {
         bouton.disabled = etatsBoutons[index];
+        bouton.classList.remove("cpro-is-loading");
       });
       notifierTransfert("La destination de la demande n’est pas autorisée.", false);
       return;
@@ -448,6 +750,7 @@
       .then(function () {
         boutons.forEach(function (bouton, index) {
           bouton.disabled = etatsBoutons[index];
+          bouton.classList.remove("cpro-is-loading");
         });
         formulaire.removeAttribute("aria-busy");
         formulairesEnCours.delete(formulaire);
@@ -458,9 +761,12 @@
     var formulaire = evenement.target;
     if (
       !(formulaire instanceof HTMLFormElement) ||
-      !formulaire.closest(".main-content") ||
-      formulairesEnCours.has(formulaire)
+      !formulaire.closest(".main-content")
     ) {
+      return;
+    }
+    if (formulairesEnCours.has(formulaire)) {
+      evenement.preventDefault();
       return;
     }
 
@@ -483,6 +789,13 @@
       return;
     }
 
+    var cibleFiltre = obtenirCibleFiltre(formulaire);
+    if (methode === "GET" && cibleFiltre) {
+      evenement.preventDefault();
+      afficherFiltresPage(urlFiltresPage(formulaire), cibleFiltre, formulaire, true);
+      return;
+    }
+
     var action = boutonSoumis && boutonSoumis.hasAttribute("formaction")
       ? boutonSoumis.formAction
       : formulaire.getAttribute("action");
@@ -502,6 +815,30 @@
   });
 
   document.addEventListener("click", function (evenement) {
+    var lienReinitialisation = evenement.target && evenement.target.closest
+      ? evenement.target.closest(".entete-op a, .filtres-caissiers a")
+      : null;
+    if (lienReinitialisation) {
+      var formulaireFiltre = lienReinitialisation.closest(
+        "form.entete-op, form.filtres-caissiers",
+      );
+      var cibleFiltre = formulaireFiltre && obtenirCibleFiltre(formulaireFiltre);
+      var urlReinitialisation = new URL(
+        lienReinitialisation.href,
+        window.location.href,
+      );
+      if (
+        cibleFiltre &&
+        urlReinitialisation.origin === window.location.origin &&
+        urlReinitialisation.pathname === window.location.pathname
+      ) {
+        evenement.preventDefault();
+        urlReinitialisation.hash = window.location.hash;
+        afficherFiltresPage(urlReinitialisation, cibleFiltre, null, true);
+        return;
+      }
+    }
+
     var lien = evenement.target && evenement.target.closest
       ? evenement.target.closest("#demande-transfert-page a")
       : null;
@@ -524,5 +861,17 @@
     }
     evenement.preventDefault();
     chargerResultatsTransfert(url, racine);
+  });
+
+  window.addEventListener("popstate", function (evenement) {
+    var cibleSelector = evenement.state && evenement.state.caisseproFilterTarget;
+    if (cibleSelector) {
+      afficherFiltresPage(
+        new URL(window.location.href),
+        cibleSelector,
+        null,
+        false,
+      );
+    }
   });
 })();

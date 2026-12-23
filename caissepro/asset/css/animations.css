@@ -45,7 +45,7 @@
 }
 
 @media (hover: hover) {
-  .cpro-hoverable:not(.cpro-hoverable-modal-host):hover:not(:has(.cpro-hoverable:hover)) {
+  .cpro-hoverable:not(.cpro-hoverable-modal-host):hover:not(:has(.cpro-hoverable:hover)):not(:has(table:hover)) {
     translate: 0 -1px;
     box-shadow: 0 12px 28px rgb(7 29 73 / 10%);
   }
@@ -60,7 +60,7 @@
     box-shadow: 0 12px 28px rgb(7 29 73 / 10%);
   }
 
-  .modal-historique-transferts.cpro-hoverable-modal-table:hover:not(:has(.cpro-hoverable:hover)) {
+  .modal-historique-transferts.cpro-hoverable-modal-table:hover:not(:has(.cpro-hoverable:hover)):not(:has(table:hover)) {
     translate: -50% calc(-50% - 1px);
   }
 
@@ -87,6 +87,31 @@
 
 .cpro-scroll-progress {
   transition: transform 90ms linear;
+}
+
+.main-content button.cpro-is-loading::after {
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  margin-inline-start: 0.55em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -0.1em;
+  content: "";
+  animation: cpro-loading-spin 700ms linear infinite;
+}
+
+@keyframes cpro-loading-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .main-content button.cpro-is-loading::after {
+    animation: none;
+  }
 }
 
 .main-content :is(input, select, textarea) {

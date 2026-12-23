@@ -38,7 +38,6 @@
     ".main-content .operation",
     ".main-content .caisse-container",
     ".main-content .op-container",
-    ".main-content .liste-operations",
     ".main-content .liste-categories",
     ".main-content .liste-utilisateurs",
     ".main-content .caisse-items",
@@ -405,6 +404,10 @@
     }
 
     function enregistrerCompteur(element) {
+      if (main.hasAttribute("data-cpro-preserve-animations")) {
+        return;
+      }
+
       if (animationOperationDesactivee() && concerneOperation(element)) {
         return;
       }
@@ -575,7 +578,11 @@
       element.classList.add("cpro-section");
       revealElements.add(element);
       definirIndice(element);
-      observerSiPret(element);
+      if (main.hasAttribute("data-cpro-preserve-animations")) {
+        element.classList.add("cpro-visible");
+      } else {
+        observerSiPret(element);
+      }
     }
 
     function enregistrerItem(element) {
@@ -596,7 +603,11 @@
       } else {
         definirIndice(element);
       }
-      observerSiPret(element);
+      if (main.hasAttribute("data-cpro-preserve-animations")) {
+        element.classList.add("cpro-visible");
+      } else {
+        observerSiPret(element);
+      }
     }
 
     function enregistrerSurvol(element) {
@@ -693,6 +704,8 @@
     function actualiserModeResponsive() {
       if (animationOperationDesactivee()) {
         nettoyerAnimationOperation();
+      } else {
+        enregistrerArbre(main);
       }
     }
 

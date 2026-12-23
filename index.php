@@ -71,7 +71,7 @@ function e($valeur): string
         </div>
       </div>
           <div class="form-container">
-        <form action="" method="post">
+        <form id="form-connexion" action="" method="post">
           <input type="hidden" name="csrf_token" value="<?= e($_SESSION['login_csrf_token']) ?>">
           <div class="titre-form">
             <h1>Connexion</h1>
@@ -115,5 +115,6 @@ function e($valeur): string
     <script src="/caissepro/asset/js/visibilite_password.js"></script>
     <script src="<?= caisseproUrl('asset/js/notifications.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/caissepro/asset/js/animations.js') ?>"></script>
+    <script src="<?= caisseproUrl('asset/js/connexion.js') ?>?v=<?= filemtime(__DIR__ . '/caissepro/asset/js/connexion.js') ?>"></script>
   </body>
 </html>
