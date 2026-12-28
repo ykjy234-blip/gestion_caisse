@@ -33,7 +33,7 @@ $nombreCaisses = count($caissesPersonnelles);
 <?php endif; ?>
 <section class="macaisse-grille">
   <article class="carte-caisse <?= (int) $resume['operations_en_attente'] > 0 ? 'caisse-en-attente' : '' ?>" aria-labelledby="titre-solde">
-    <?php if ((int) $preferencesResponsable['notif_attente'] === 1): ?><span class="notification-caisse <?= (int) $resume['operations_en_attente'] === 0 ? 'notification-caisse-vide' : '' ?>" role="img" aria-label="<?= (int) $resume['operations_en_attente'] ?> opérations en attente"><i class="fa-solid fa-bell" aria-hidden="true"></i> <?= (int) $resume['operations_en_attente'] ?></span><?php endif; ?>
+    <?php if ((int) $preferencesResponsable['notif_attente'] === 1): ?><span class="notification-caisse <?= (int) $resume['operations_en_attente'] === 0 ? 'notification-caisse-vide' : '' ?>" role="img" aria-label="<?= (int) $resume['operations_en_attente'] ?> opérations en attente"><?= (int) $resume['operations_en_attente'] ?></span><?php endif; ?>
     <h3 class="caisse-nom" id="titre-solde"><i class="fa-solid fa-wallet" aria-hidden="true"></i> <?= htmlspecialchars($caisse['nom']) ?></h3>
     <p class="caisse-code"><?= htmlspecialchars($caisse['reference']) ?></p>
     <p class="caisse-solde"><?= number_format((float) $solde, 0, ',', '&nbsp;') ?> FCFA</p>
@@ -82,7 +82,7 @@ $nombreCaisses = count($caissesPersonnelles);
   ?>
     <article class="carte-caisse <?= !$caisseMultiActive ? 'caisse-supprimee' : ((int) $resumeMulti['operations_en_attente'] > 0 ? 'caisse-en-attente' : '') ?>">
       <a href="#detail-caisse-<?= $idCaisseMulti ?>" aria-label="Consulter la caisse <?= htmlspecialchars($caisseMulti['nom']) ?>">
-        <?php if ($caisseMultiActive && (int) $preferencesResponsable['notif_attente'] === 1 && (int) $resumeMulti['operations_en_attente'] > 0): ?><span class="notification-caisse"><i class="fa-solid fa-bell" aria-hidden="true"></i> <?= (int) $resumeMulti['operations_en_attente'] ?></span><?php endif; ?>
+        <?php if ($caisseMultiActive && (int) $preferencesResponsable['notif_attente'] === 1 && (int) $resumeMulti['operations_en_attente'] > 0): ?><span class="notification-caisse" aria-label="<?= (int) $resumeMulti['operations_en_attente'] ?> opérations en attente"><?= (int) $resumeMulti['operations_en_attente'] ?></span><?php endif; ?>
         <h3 class="caisse-nom"><i class="fa-solid fa-wallet" aria-hidden="true"></i> <?= htmlspecialchars($caisseMulti['nom']) ?></h3>
         <p class="caisse-code"><?= htmlspecialchars($caisseMulti['reference']) ?></p>
         <p class="caisse-solde"><?= number_format((float) $soldeMulti, 0, ',', '&nbsp;') ?> FCFA</p>

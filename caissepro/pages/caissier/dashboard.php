@@ -15,8 +15,11 @@ $flux = obtenirFluxSeptJoursCaissier($idCaissier);
 $totalOperationsCategorie = array_sum(array_map(static fn($categorie) => (int) $categorie['nombre_operations'], $categories));
 ?>
 <div class="entete">
-  <div class="titre-tb"><h2><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Tableau de bord</h2><p class="pp"><?= date('d/m/Y') ?></p></div>
-  <?php if ($caissesActives && $categories): ?><a href="index.php?page=operation" class="lien-dashboard-op"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Nouvelle opération</a><?php endif; ?>
+  <div class="titre-tb"><h2><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Tableau de bord</h2><p class="pp"><?= htmlspecialchars(formaterDateCaissepro(date('Y-m-d'), $formatDateCaissier)) ?></p></div>
+  <div class="dashboard-actions">
+    <?php if ($caissesActives && $categories): ?><a href="index.php?page=operation" class="lien-dashboard-op"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Nouvelle opération</a><?php endif; ?>
+    <?php rendreCentreNotifications('caissier', obtenirCsrfTokenCaissier()); ?>
+  </div>
 </div>
 <section class="solde">
   <div class="transaction"><div class="info-carte"><p class="info-label"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Entrées</p><p class="info-valeur valeur-entree"><?= number_format((float) $resume['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</p><p class="info-sous"><?= (int) $resume['nombre_operations'] ?> opération(s) au total</p></div></div>
@@ -71,7 +74,7 @@ $totalOperationsCategorie = array_sum(array_map(static fn($categorie) => (int) $
       $referenceTransfert = referenceTransfertHistorique($operation);
       $statut = $operation['statut_de_validation'];
     ?>
-      <tr><td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?><?php if ($referenceTransfert !== ''): ?><small class="statut-operation-details"><?= htmlspecialchars($referenceTransfert) ?></small><?php endif; ?></td><td class="op"><?= htmlspecialchars(libelleOperationHistorique($operation)) ?></td><td class="op"><?= htmlspecialchars(categorieOperationHistorique($operation)) ?></td><td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['date_heure'] ? date('d/m/Y H:i', strtotime($operation['date_heure'])) : '') ?></td><td class="op <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td class="op"><span class="badge <?= $statut === 'valider' ? 'badge-validee' : ($statut === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statut === 'valider' ? 'Validée' : ($statut === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td></tr>
+      <tr><td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?><?php if ($referenceTransfert !== ''): ?><small class="statut-operation-details"><?= htmlspecialchars($referenceTransfert) ?></small><?php endif; ?></td><td class="op"><?= htmlspecialchars(libelleOperationHistorique($operation)) ?></td><td class="op"><?= htmlspecialchars(categorieOperationHistorique($operation)) ?></td><td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td class="op"><?= htmlspecialchars(formaterDateCaissepro($operation['date_heure'], $formatDateCaissier, true)) ?></td><td class="op <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td class="op"><span class="badge <?= $statut === 'valider' ? 'badge-validee' : ($statut === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statut === 'valider' ? 'Validée' : ($statut === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td></tr>
     <?php endforeach; endif; ?>
   </table></div>
 </section>

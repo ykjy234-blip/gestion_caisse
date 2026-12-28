@@ -702,9 +702,13 @@
             );
             var notification = confirmation || erreurServeur;
             if (notification) {
+              var cleRequete = documentReponse.querySelector(
+                'input[name="cle_requete"]',
+              );
               return {
                 success: Boolean(confirmation),
                 message: notification.textContent.trim(),
+                cle_requete_suivante: cleRequete ? cleRequete.value : null,
               };
             }
 
@@ -732,6 +736,19 @@
       .then(function (resultat) {
         notifierTransfert(resultat.message, resultat.success);
         if (resultat.success) {
+          var champCleRequete = formulaire.querySelector(
+            'input[name="cle_requete"]',
+          );
+          if (
+            !champCleRequete ||
+            typeof resultat.cle_requete_suivante !== "string" ||
+            !/^[a-f0-9]{64}$/i.test(resultat.cle_requete_suivante)
+          ) {
+            window.location.reload();
+            return;
+          }
+          champCleRequete.value = resultat.cle_requete_suivante;
+          champCleRequete.defaultValue = resultat.cle_requete_suivante;
           formulaire.reset();
           var racine = formulaire.closest("#demande-transfert-page");
           if (racine) {

@@ -777,6 +777,183 @@ function verifierSchemaMinimum() {
     return true;
 }
 
+class SchemaTransfertIncompatibleException extends RuntimeException {
+}
+
+function verifierSchemaTransfertCaisse() {
+    global $connexion;
+
+    $colonnesRequises = [
+        'transfert_caisse' => [
+            'id_transfert', 'id_operation_sortie', 'id_operation_entree',
+            'id_operation_depense', 'montant', 'cle_requete'
+        ],
+        'operation' => [
+            'id_operation', 'reference', 'motif', 'montant', 'date_heure',
+            'statut_de_validation', 'date_validation', 'id_admin', 'id_caissier',
+            'id_responsable', 'id_caisse', 'id_categorie', 'type_flux',
+            'saisi_par_role', 'saisi_par_id'
+        ],
+        'caisse' => [
+            'id_caisse', 'reference', 'nom', 'date_creation', 'date_fermeture',
+            'etat', 'id_admin'
+        ],
+        'administrateur' => ['id_admin', 'prenom', 'nom', 'statut', 'etat'],
+        'responsable' => ['id_responsable', 'prenom', 'nom'],
+        'caissier' => ['id_caissier', 'prenom', 'nom']
+    ];
+    $erreurs = [];
+    $colonnes = [];
+    $reqColonnes = $connexion->prepare(
+        "SELECT column_name, data_type, is_nullable, extra, character_maximum_length
+         FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = ?"
+    );
+
+    foreach ($colonnesRequises as $table => $nomsColonnes) {
+        $reqColonnes->execute([$table]);
+        foreach ($reqColonnes->fetchAll(PDO::FETCH_ASSOC) as $colonne) {
+            $colonnes[$table][$colonne['column_name']] = $colonne;
+        }
+        if (empty($colonnes[$table])) {
+            $erreurs[] = "table {$table} absente";
+            continue;
+        }
+        foreach ($nomsColonnes as $nomColonne) {
+            if (!isset($colonnes[$table][$nomColonne])) {
+                $erreurs[] = "colonne {$table}.{$nomColonne} absente";
+            }
+        }
+    }
+
+    if ($erreurs) {
+        throw new SchemaTransfertIncompatibleException(
+            'Schéma de transfert incomplet ou incompatible : ' . implode('; ', $erreurs)
+        );
+    }
+
+    foreach ([
+        'id_transfert',
+        'id_operation_sortie',
+        'id_operation_entree',
+        'id_operation_depense',
+        'montant'
+    ] as $nomColonne) {
+        if (strtolower($colonnes['transfert_caisse'][$nomColonne]['data_type']) !== 'int') {
+            $erreurs[] = "type incompatible pour transfert_caisse.{$nomColonne}";
+        }
+    }
+    foreach ([
+        'id_transfert',
+        'id_operation_sortie',
+        'id_operation_entree',
+        'montant'
+    ] as $nomColonne) {
+        if ($colonnes['transfert_caisse'][$nomColonne]['is_nullable'] !== 'NO') {
+            $erreurs[] = "transfert_caisse.{$nomColonne} doit être NOT NULL";
+        }
+    }
+    if ($colonnes['transfert_caisse']['id_operation_depense']['is_nullable'] !== 'YES') {
+        $erreurs[] = 'transfert_caisse.id_operation_depense doit être nullable';
+    }
+    if (strtolower($colonnes['transfert_caisse']['id_transfert']['extra']) === ''
+        || stripos($colonnes['transfert_caisse']['id_transfert']['extra'], 'auto_increment') === false) {
+        $erreurs[] = 'id_transfert doit être auto-incrémenté';
+    }
+    $cleRequete = $colonnes['transfert_caisse']['cle_requete'];
+    if (strtolower($cleRequete['data_type']) !== 'char'
+        || (int) $cleRequete['character_maximum_length'] !== 64
+        || $cleRequete['is_nullable'] !== 'YES') {
+        $erreurs[] = 'cle_requete doit être un CHAR(64) nullable';
+    }
+
+    $reqMoteur = $connexion->prepare(
+        "SELECT engine FROM information_schema.tables
+         WHERE table_schema = DATABASE() AND table_name = ?"
+    );
+    foreach (['transfert_caisse', 'operation', 'caisse'] as $table) {
+        $reqMoteur->execute([$table]);
+        if (strtolower((string) $reqMoteur->fetchColumn()) !== 'innodb') {
+            $erreurs[] = "la table {$table} doit utiliser InnoDB";
+        }
+    }
+
+    $reqIndexes = $connexion->prepare(
+        "SELECT index_name, non_unique, column_name, seq_in_index
+         FROM information_schema.statistics
+         WHERE table_schema = DATABASE() AND table_name = ?
+         ORDER BY index_name, seq_in_index"
+    );
+    $reqIndexes->execute(['transfert_caisse']);
+    $indexes = [];
+    foreach ($reqIndexes->fetchAll(PDO::FETCH_ASSOC) as $index) {
+        $nomIndex = $index['index_name'];
+        if (!isset($indexes[$nomIndex])) {
+            $indexes[$nomIndex] = [
+                'unique' => (int) $index['non_unique'] === 0,
+                'columns' => []
+            ];
+        }
+        $indexes[$nomIndex]['columns'][] = $index['column_name'];
+    }
+
+    $clePrimaireValide = isset($indexes['PRIMARY'])
+        && $indexes['PRIMARY']['columns'] === ['id_transfert'];
+    if (!$clePrimaireValide) {
+        $erreurs[] = 'clé primaire de transfert_caisse absente ou incompatible';
+    }
+    foreach ([
+        'id_operation_sortie',
+        'id_operation_entree',
+        'id_operation_depense',
+        'cle_requete'
+    ] as $nomColonne) {
+        $indexUniqueValide = false;
+        foreach ($indexes as $index) {
+            if ($index['unique'] && $index['columns'] === [$nomColonne]) {
+                $indexUniqueValide = true;
+                break;
+            }
+        }
+        if (!$indexUniqueValide) {
+            $erreurs[] = "index unique requis absent pour transfert_caisse.{$nomColonne}";
+        }
+    }
+
+    $reqClesEtrangeres = $connexion->prepare(
+        "SELECT column_name, referenced_table_name, referenced_column_name
+         FROM information_schema.key_column_usage
+         WHERE constraint_schema = DATABASE()
+           AND table_name = 'transfert_caisse'
+           AND referenced_table_name IS NOT NULL"
+    );
+    $reqClesEtrangeres->execute();
+    $clesEtrangeres = [];
+    foreach ($reqClesEtrangeres->fetchAll(PDO::FETCH_ASSOC) as $cle) {
+        $clesEtrangeres[$cle['column_name']] = [
+            $cle['referenced_table_name'],
+            $cle['referenced_column_name']
+        ];
+    }
+    foreach ([
+        'id_operation_sortie',
+        'id_operation_entree',
+        'id_operation_depense'
+    ] as $nomColonne) {
+        if (($clesEtrangeres[$nomColonne] ?? null) !== ['operation', 'id_operation']) {
+            $erreurs[] = "clé étrangère transfert_caisse.{$nomColonne} vers operation.id_operation absente";
+        }
+    }
+
+    if ($erreurs) {
+        throw new SchemaTransfertIncompatibleException(
+            'Schéma de transfert incomplet ou incompatible : ' . implode('; ', $erreurs)
+        );
+    }
+
+    return true;
+}
+
 // Initialise le schéma technique et migre les anciens mouvements de transfert.
 function initialiserSchemaAdmin() {
     global $connexion;
@@ -2004,8 +2181,14 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
     }
 }
 
-function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
+function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant, $cleRequete) {
     global $connexion;
+
+    if (!is_string($cleRequete) || !preg_match('/\A[a-f0-9]{64}\z/i', $cleRequete)) {
+        throw new InvalidArgumentException('La clé de la demande de transfert est invalide.');
+    }
+    $cleRequete = strtolower($cleRequete);
+    verifierSchemaTransfertCaisse();
 
     $normaliserEntier = static function ($valeur) {
         if (is_int($valeur)) {
@@ -2047,6 +2230,16 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
     try {
         $connexion->beginTransaction();
         verifierUtilisateurActif($role, $idUtilisateur, true);
+
+        $req = $connexion->prepare(
+            'SELECT id_transfert FROM transfert_caisse WHERE cle_requete = ? FOR UPDATE'
+        );
+        $req->execute([$cleRequete]);
+        $idTransfertExistant = $req->fetchColumn();
+        if ($idTransfertExistant !== false) {
+            $connexion->commit();
+            return (int) $idTransfertExistant;
+        }
 
         $idsCaisses = [$idCaisseSource, $idCaisseDestination];
         sort($idsCaisses);
@@ -2120,10 +2313,15 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
 
         $reqTransfert = $connexion->prepare(
             "INSERT INTO transfert_caisse
-                (id_operation_sortie, id_operation_entree, id_operation_depense, montant)
-             VALUES (?, ?, NULL, ?)"
+                (id_operation_sortie, id_operation_entree, id_operation_depense, montant, cle_requete)
+             VALUES (?, ?, NULL, ?, ?)"
         );
-        $reqTransfert->execute([$idOperationSortie, $idOperationEntree, $montant]);
+        $reqTransfert->execute([
+            $idOperationSortie,
+            $idOperationEntree,
+            $montant,
+            $cleRequete
+        ]);
         $idTransfert = (int) $connexion->lastInsertId();
 
         $connexion->commit();
@@ -2567,27 +2765,2165 @@ function modifierMotDePasseAdministrateur($idAdmin, $ancienMotDePasse, $nouveauM
     return $ok;
 }
 
-function obtenirPreferencesAdministrateur($idAdmin) {
-    $cleSession = 'preferences_administrateur_' . (int) $idAdmin;
-    $valeursParDefaut = [
-        'devise' => 'XOF',
-        'format_date' => 'court',
-        'notif_attente' => 1,
-        'notif_negatif' => 1
+function caisseproTypesPreferencesNotification($role) {
+    if (!in_array($role, ['administrateur', 'responsable', 'caissier'], true)) {
+        throw new InvalidArgumentException('Rôle utilisateur invalide pour les préférences de notification.');
+    }
+
+    return [
+        'operation_soumise' => 1,
+        'operation_validee' => 1,
+        'operation_rejetee' => 1,
+        'transfert_valide' => 1,
+        'transfert_rejete' => 1,
+        'compte' => 1,
+        'evenement_admin' => $role === 'administrateur' ? 1 : 0,
+        'caisse' => 1,
+        'equipe' => 1,
+        'categorie' => 1,
+        'solde_negatif' => 1
     ];
-    $preferences = $_SESSION[$cleSession] ?? [];
-    return is_array($preferences) ? array_merge($valeursParDefaut, $preferences) : $valeursParDefaut;
 }
 
-function modifierPreferencesAdministrateur($idAdmin, $devise, $formatDate, $notifAttente, $notifNegatif) {
-    $cleSession = 'preferences_administrateur_' . (int) $idAdmin;
-    $_SESSION[$cleSession] = [
-        'devise' => 'XOF',
-        'format_date' => in_array($formatDate, ['court', 'jj/mm/aaaa', 'iso'], true) ? $formatDate : 'court',
-        'notif_attente' => $notifAttente ? 1 : 0,
-        'notif_negatif' => $notifNegatif ? 1 : 0
+function caisseproFormatsDateUtilisateur($role) {
+    if (!in_array($role, ['administrateur', 'responsable', 'caissier'], true)) {
+        throw new InvalidArgumentException('Rôle utilisateur invalide pour le format de date.');
+    }
+
+    return $role === 'caissier'
+        ? ['court', 'iso']
+        : ['court', 'jj/mm/aaaa', 'iso'];
+}
+
+function caisseproTableDisponible($nomTable) {
+    global $connexion;
+    static $tablesDisponibles = [];
+
+    if (!array_key_exists($nomTable, $tablesDisponibles)) {
+        $req = $connexion->prepare(
+            "SELECT 1
+             FROM information_schema.tables
+             WHERE table_schema = DATABASE() AND table_name = ?
+             LIMIT 1"
+        );
+        $req->execute([$nomTable]);
+        $tablesDisponibles[$nomTable] = $req->fetchColumn() !== false;
+    }
+
+    return $tablesDisponibles[$nomTable];
+}
+
+function caisseproSignalerMigrationManquante($nomTable, $nomMigration) {
+    static $migrationsSignalees = [];
+
+    if (!isset($migrationsSignalees[$nomTable])) {
+        error_log(
+            '[CaissePro] Table ' . $nomTable . ' absente; appliquer '
+            . $nomMigration . ' pour activer la persistance correspondante.'
+        );
+        $migrationsSignalees[$nomTable] = true;
+    }
+}
+
+function caisseproVerifierProprietairePreference($role, $idUtilisateur) {
+    $idSession = filter_var($_SESSION['id'] ?? null, FILTER_VALIDATE_INT);
+    if (($_SESSION['role'] ?? null) !== $role || $idSession !== $idUtilisateur) {
+        throw new DomainException('Accès refusé aux préférences d’un autre utilisateur.');
+    }
+}
+
+function obtenirFormatDateUtilisateur($role, $idUtilisateur) {
+    global $connexion;
+
+    $formatsAutorises = caisseproFormatsDateUtilisateur($role);
+    $idUtilisateur = filter_var($idUtilisateur, FILTER_VALIDATE_INT);
+    if ($idUtilisateur === false || $idUtilisateur <= 0) {
+        throw new InvalidArgumentException('Identifiant utilisateur invalide.');
+    }
+    caisseproVerifierProprietairePreference($role, $idUtilisateur);
+
+    if (!caisseproTableDisponible('caissepro_preference_generale')) {
+        caisseproSignalerMigrationManquante(
+            'caissepro_preference_generale',
+            'migration_preferences_generales.sql'
+        );
+        return 'court';
+    }
+
+    $req = $connexion->prepare(
+        "SELECT format_date
+         FROM caissepro_preference_generale
+         WHERE role_utilisateur = ? AND id_utilisateur = ?"
+    );
+    $req->execute([$role, $idUtilisateur]);
+    $formatDate = $req->fetchColumn();
+
+    return $formatDate !== false && in_array($formatDate, $formatsAutorises, true)
+        ? $formatDate
+        : 'court';
+}
+
+function modifierFormatDateUtilisateur($role, $idUtilisateur, $formatDate) {
+    global $connexion;
+
+    $formatsAutorises = caisseproFormatsDateUtilisateur($role);
+    $idUtilisateur = filter_var($idUtilisateur, FILTER_VALIDATE_INT);
+    if ($idUtilisateur === false || $idUtilisateur <= 0
+        || !is_string($formatDate)
+        || !in_array($formatDate, $formatsAutorises, true)) {
+        throw new InvalidArgumentException('Le format de date sélectionné est invalide.');
+    }
+    caisseproVerifierProprietairePreference($role, $idUtilisateur);
+
+    if (!caisseproTableDisponible('caissepro_preference_generale')) {
+        caisseproSignalerMigrationManquante(
+            'caissepro_preference_generale',
+            'migration_preferences_generales.sql'
+        );
+        throw new RuntimeException(
+            'Le format de date ne peut pas être enregistré. Appliquez migration_preferences_generales.sql.'
+        );
+    }
+
+    $req = $connexion->prepare(
+        "INSERT INTO caissepro_preference_generale
+            (role_utilisateur, id_utilisateur, format_date)
+         VALUES (?, ?, ?)
+         ON DUPLICATE KEY UPDATE format_date = VALUES(format_date)"
+    );
+    return $req->execute([$role, $idUtilisateur, $formatDate]);
+}
+
+function formaterDateCaissepro($valeur, $formatDate = 'court', $avecHeure = false) {
+    if ($valeur === null || $valeur === '') {
+        return '-';
+    }
+
+    $horodatage = strtotime((string) $valeur);
+    if ($horodatage === false) {
+        throw new UnexpectedValueException('Date invalide pour l’affichage.');
+    }
+
+    $formats = [
+        'court' => 'd/m/y',
+        'jj/mm/aaaa' => 'd/m/Y',
+        'iso' => 'Y-m-d'
     ];
+    $format = $formats[$formatDate] ?? $formats['court'];
+    if ($avecHeure) {
+        $format .= ' H:i';
+    }
+    return date($format, $horodatage);
+}
+
+function obtenirLibellesPreferencesNotification($role) {
+    $libellesCommuns = [
+        'operation_validee' => 'Recevoir une notification lorsqu’une opération me concernant est validée.',
+        'operation_rejetee' => 'Recevoir une notification lorsqu’une opération me concernant est rejetée.',
+        'transfert_valide' => 'Recevoir une notification lorsqu’un transfert concernant mon périmètre est validé.',
+        'transfert_rejete' => 'Recevoir une notification lorsqu’un transfert concernant mon périmètre est rejeté.',
+        'evenement_admin' => 'Recevoir les notifications importantes concernant mon périmètre.',
+        'caisse' => 'Recevoir les notifications concernant les caisses de mon périmètre.',
+        'equipe' => 'Recevoir les notifications concernant les affiliations de mon équipe.',
+        'categorie' => 'Recevoir les notifications concernant les catégories utilisées par mon périmètre.',
+        'solde_negatif' => 'Alerter lorsqu’un solde de caisse de mon périmètre devient négatif.'
+    ];
+    if ($role === 'administrateur') {
+        return [
+            'operation_soumise' => 'Recevoir une notification pour chaque opération soumise à validation.',
+            'operation_validee' => 'Recevoir une notification lorsqu’une opération est validée.',
+            'operation_rejetee' => 'Recevoir une notification lorsqu’une opération est rejetée.',
+            'transfert_valide' => 'Recevoir une notification lorsqu’un transfert est validé.',
+            'transfert_rejete' => 'Recevoir une notification lorsqu’un transfert est rejeté.',
+            'evenement_admin' => 'Recevoir les événements administratifs importants.',
+            'caisse' => 'Recevoir les notifications concernant les caisses.',
+            'equipe' => 'Recevoir les notifications concernant les affiliations des équipes.',
+            'categorie' => 'Recevoir les notifications concernant les catégories.',
+            'solde_negatif' => 'Alerter lorsqu’un solde de caisse devient négatif.'
+        ];
+    }
+    if ($role === 'responsable') {
+        return ['operation_soumise' => 'Recevoir les opérations soumises à validation dans mon périmètre.']
+            + $libellesCommuns;
+    }
+    if ($role === 'caissier') {
+        return ['operation_soumise' => 'Recevoir une confirmation lorsque je soumets une opération.']
+            + $libellesCommuns;
+    }
+    throw new InvalidArgumentException('Rôle utilisateur invalide pour les préférences de notification.');
+}
+
+function rendreCentreNotifications($role, $csrfToken) {
+    if (!in_array($role, ['administrateur', 'responsable', 'caissier'], true)) {
+        throw new InvalidArgumentException('Rôle utilisateur invalide pour le centre de notifications.');
+    }
+    $identifiant = 'centre-notifications-' . $role;
+    ?>
+    <div
+      class="notification-center"
+      data-notification-center
+      data-endpoint="index.php?page=dashboard"
+      data-csrf-token="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>"
+    >
+      <button
+        type="button"
+        class="notification-center-toggle"
+        aria-label="Ouvrir les notifications"
+        aria-expanded="false"
+        aria-controls="<?= htmlspecialchars($identifiant, ENT_QUOTES, 'UTF-8') ?>"
+        data-notification-toggle
+      >
+        <i class="fa-solid fa-bell" aria-hidden="true"></i>
+        <span class="notification-center-count" data-notification-count hidden>0</span>
+      </button>
+      <section
+        class="notification-center-panel"
+        id="<?= htmlspecialchars($identifiant, ENT_QUOTES, 'UTF-8') ?>"
+        aria-label="Notifications récentes"
+        data-notification-panel
+        hidden
+      >
+        <header class="notification-center-header">
+          <h3>Notifications</h3>
+          <button type="button" class="notification-mark-all" data-notification-mark-all>Tout marquer comme lu</button>
+        </header>
+        <p class="notification-center-error" role="alert" data-notification-error hidden></p>
+        <div class="notification-center-list" aria-live="polite" data-notification-list>
+          <p class="notification-center-empty">Chargement des notifications…</p>
+        </div>
+      </section>
+    </div>
+    <?php
+}
+
+function rendreSectionPreferencesNotifications($role, array $preferences, $csrfToken) {
+    $libelles = obtenirLibellesPreferencesNotification($role);
+    $notifications = $preferences['notifications'] ?? caisseproTypesPreferencesNotification($role);
+    $notificationDisponible = caisseproTableDisponible('caissepro_notification_preference');
+    if (!$notificationDisponible) {
+        ?>
+        <section class="carte-param" aria-labelledby="titre-notifications">
+          <h3 class="param-titre" id="titre-notifications"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Notifications</h3>
+          <p class="modal-alerte">Les préférences de notification ne sont pas encore persistantes. Appliquez <strong>migration_notifications.sql</strong>, puis rechargez cette page.</p>
+        </section>
+        <?php
+        return;
+    }
+    ?>
+    <section class="carte-param" aria-labelledby="titre-notifications">
+      <h3 class="param-titre" id="titre-notifications"><i class="fa-solid fa-sliders" aria-hidden="true"></i> Notifications</h3>
+      <form action="" method="post">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
+        <input type="hidden" name="action" value="modifier_preferences">
+        <input type="hidden" name="notif_fields_present" value="1">
+        <input type="hidden" name="format_date" value="<?= htmlspecialchars($preferences['format_date'] ?? 'court', ENT_QUOTES, 'UTF-8') ?>">
+        <p class="option-notif-fixe">Les alertes essentielles concernant la sécurité et l’état de votre compte sont toujours activées.</p>
+        <?php foreach ($libelles as $type => $libelle): ?>
+          <label class="option-notif" for="notif-<?= htmlspecialchars($role . '-' . $type, ENT_QUOTES, 'UTF-8') ?>">
+            <input
+              type="checkbox"
+              id="notif-<?= htmlspecialchars($role . '-' . $type, ENT_QUOTES, 'UTF-8') ?>"
+              name="notifications[<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>]"
+              value="1"
+              <?= (int) ($notifications[$type] ?? 0) === 1 ? 'checked' : '' ?>
+            >
+            <span><?= htmlspecialchars($libelle, ENT_QUOTES, 'UTF-8') ?></span>
+          </label>
+        <?php endforeach; ?>
+        <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
+      </form>
+    </section>
+    <?php
+}
+
+function obtenirPreferencesNotifications($role, $idUtilisateur) {
+    global $connexion;
+
+    $preferences = caisseproTypesPreferencesNotification($role);
+    $idUtilisateur = filter_var($idUtilisateur, FILTER_VALIDATE_INT);
+    if ($idUtilisateur === false || $idUtilisateur <= 0) {
+        throw new InvalidArgumentException('Identifiant utilisateur invalide.');
+    }
+    caisseproVerifierProprietairePreference($role, $idUtilisateur);
+
+    if (!caisseproTableDisponible('caissepro_notification_preference')) {
+        caisseproSignalerMigrationManquante(
+            'caissepro_notification_preference',
+            'migration_notifications.sql'
+        );
+        return $preferences;
+    }
+
+    $req = $connexion->prepare(
+        "SELECT type_evenement, active
+         FROM caissepro_notification_preference
+         WHERE role_utilisateur = ? AND id_utilisateur = ?"
+    );
+    $req->execute([$role, $idUtilisateur]);
+    foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        if (array_key_exists($ligne['type_evenement'], $preferences)) {
+            $preferences[$ligne['type_evenement']] = (int) $ligne['active'] === 1 ? 1 : 0;
+        }
+    }
+    $preferences['compte'] = 1;
+
+    return $preferences;
+}
+
+function modifierPreferencesNotifications($role, $idUtilisateur, array $preferences) {
+    global $connexion;
+
+    $typesAutorises = caisseproTypesPreferencesNotification($role);
+    $idUtilisateur = filter_var($idUtilisateur, FILTER_VALIDATE_INT);
+    if ($idUtilisateur === false || $idUtilisateur <= 0) {
+        throw new InvalidArgumentException('Identifiant utilisateur invalide.');
+    }
+    caisseproVerifierProprietairePreference($role, $idUtilisateur);
+    if (!caisseproTableDisponible('caissepro_notification_preference')) {
+        caisseproSignalerMigrationManquante(
+            'caissepro_notification_preference',
+            'migration_notifications.sql'
+        );
+        throw new RuntimeException(
+            'Les préférences de notification ne peuvent pas être enregistrées. Appliquez migration_notifications.sql.'
+        );
+    }
+    foreach ($preferences as $type => $active) {
+        if (!array_key_exists($type, $typesAutorises)) {
+            throw new InvalidArgumentException('Type de préférence de notification non autorisé.');
+        }
+        if (!in_array($active, [true, false, 1, 0, '1', '0'], true)) {
+            throw new InvalidArgumentException('Valeur de préférence de notification invalide.');
+        }
+    }
+
+    $preferences = array_merge(obtenirPreferencesNotifications($role, $idUtilisateur), $preferences);
+    $preferences['compte'] = 1;
+    $transactionPossedee = !$connexion->inTransaction();
+    if ($transactionPossedee) {
+        $connexion->beginTransaction();
+    }
+    try {
+        $req = $connexion->prepare(
+            "INSERT INTO caissepro_notification_preference
+                (role_utilisateur, id_utilisateur, type_evenement, active)
+             VALUES (?, ?, ?, ?)
+             ON DUPLICATE KEY UPDATE active = VALUES(active)"
+        );
+        foreach ($typesAutorises as $type => $valeurParDefaut) {
+            $req->execute([$role, $idUtilisateur, $type, (int) $preferences[$type]]);
+        }
+        if ($transactionPossedee) {
+            $connexion->commit();
+        }
+    } catch (Throwable $erreur) {
+        if ($transactionPossedee && $connexion->inTransaction()) {
+            $connexion->rollBack();
+        }
+        throw $erreur;
+    }
+
     return true;
+}
+
+function modifierPreferencesUtilisateur($role, $idUtilisateur, $formatDate, array $notifications) {
+    global $connexion;
+
+    $transactionPossedee = !$connexion->inTransaction();
+    if ($transactionPossedee) {
+        $connexion->beginTransaction();
+    }
+    try {
+        modifierFormatDateUtilisateur($role, $idUtilisateur, $formatDate);
+        modifierPreferencesNotifications($role, $idUtilisateur, $notifications);
+        if ($transactionPossedee) {
+            $connexion->commit();
+        }
+    } catch (Throwable $erreur) {
+        if ($transactionPossedee && $connexion->inTransaction()) {
+            $connexion->rollBack();
+        }
+        throw $erreur;
+    }
+
+    return true;
+}
+
+function caisseproOperationAccessibleNotification($role, $idUtilisateur, $idOperation) {
+    global $connexion;
+
+    if ($role === 'administrateur') {
+        $req = $connexion->prepare("SELECT reference FROM operation WHERE id_operation = ?");
+        $req->execute([(int) $idOperation]);
+        $reference = $req->fetchColumn();
+        return $reference === false ? null : (string) $reference;
+    }
+
+    if ($role === 'responsable') {
+        $req = $connexion->prepare(
+            "SELECT o.reference
+             FROM operation o
+             INNER JOIN caisse_responsable cr ON cr.id_caisse = o.id_caisse
+             WHERE o.id_operation = ? AND cr.id_responsable = ?
+             LIMIT 1"
+        );
+    } elseif ($role === 'caissier') {
+        $req = $connexion->prepare(
+            "SELECT o.reference
+             FROM operation o
+             INNER JOIN caisse_caissier cc ON cc.id_caisse = o.id_caisse
+             WHERE o.id_operation = ? AND cc.id_caissier = ?
+             LIMIT 1"
+        );
+    } else {
+        throw new InvalidArgumentException('Rôle utilisateur invalide pour les notifications.');
+    }
+    $req->execute([(int) $idOperation, (int) $idUtilisateur]);
+    $reference = $req->fetchColumn();
+    return $reference === false ? null : (string) $reference;
+}
+
+function caisseproUrlNotification($role, $idUtilisateur, array $notification) {
+    if ($notification['id_operation'] !== null) {
+        $reference = caisseproOperationAccessibleNotification(
+            $role,
+            $idUtilisateur,
+            (int) $notification['id_operation']
+        );
+        if ($reference !== null) {
+            return ['url' => 'index.php?page=operation&recherche=' . rawurlencode($reference), 'label' => 'Voir l’opération'];
+        }
+    }
+
+    if ($notification['id_transfert'] !== null && $role === 'administrateur') {
+        return ['url' => 'index.php?page=transfert', 'label' => 'Voir les transferts'];
+    }
+    if ($notification['id_caisse'] !== null) {
+        return ['url' => 'index.php?page=caisse', 'label' => 'Voir les caisses'];
+    }
+    if ($notification['id_categorie'] !== null) {
+        return ['url' => 'index.php?page=categorie', 'label' => 'Voir les catégories'];
+    }
+    if ($notification['id_utilisateur_cible'] !== null) {
+        if ($notification['role_utilisateur_cible'] === $role
+            && (int) $notification['id_utilisateur_cible'] === (int) $idUtilisateur) {
+            return ['url' => 'index.php?page=parametre', 'label' => 'Voir mon compte'];
+        }
+        if ($role === 'administrateur') {
+            return ['url' => 'index.php?page=utilisateur', 'label' => 'Voir les utilisateurs'];
+        }
+        if ($role === 'responsable') {
+            return ['url' => 'index.php?page=mescaissiers', 'label' => 'Voir mon équipe'];
+        }
+    }
+    if ($notification['type_evenement'] === 'caisse') {
+        return ['url' => 'index.php?page=caisse', 'label' => 'Voir les caisses'];
+    }
+    if ($notification['type_evenement'] === 'categorie') {
+        return ['url' => 'index.php?page=categorie', 'label' => 'Voir les catégories'];
+    }
+    return null;
+}
+
+function obtenirNotificationsUtilisateur($role, $idUtilisateur) {
+    global $connexion;
+
+    if (!in_array($role, ['administrateur', 'responsable', 'caissier'], true)) {
+        throw new InvalidArgumentException('Rôle utilisateur invalide pour les notifications.');
+    }
+    $idUtilisateur = filter_var($idUtilisateur, FILTER_VALIDATE_INT);
+    if ($idUtilisateur === false || $idUtilisateur <= 0) {
+        throw new InvalidArgumentException('Identifiant utilisateur invalide.');
+    }
+
+    $formatDate = obtenirFormatDateUtilisateur($role, $idUtilisateur);
+    $parametres = [$role, $idUtilisateur];
+    $where = "n.role_destinataire = ? AND n.id_destinataire = ?";
+
+    $req = $connexion->prepare(
+        "SELECT COUNT(*)
+         FROM caissepro_notification n
+         WHERE $where AND n.date_lecture IS NULL"
+    );
+    $req->execute($parametres);
+    $nombreNonLues = (int) $req->fetchColumn();
+
+    $req = $connexion->prepare(
+        "SELECT n.id_notification, n.titre, n.message, n.date_creation,
+                n.date_lecture, n.id_operation, n.id_transfert, n.auteur_nom,
+                n.type_evenement,
+                n.id_caisse, n.id_categorie, n.role_utilisateur_cible,
+                n.id_utilisateur_cible
+         FROM caissepro_notification n
+         WHERE $where
+         ORDER BY n.date_creation DESC, n.id_notification DESC
+         LIMIT 20"
+    );
+    $req->execute($parametres);
+    $notifications = [];
+    foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        $lien = caisseproUrlNotification($role, $idUtilisateur, $ligne);
+        $notifications[] = [
+            'id' => (int) $ligne['id_notification'],
+            'title' => (string) $ligne['titre'],
+            'message' => (string) $ligne['message'],
+            'date' => formaterDateCaissepro($ligne['date_creation'], $formatDate, true),
+            'read' => $ligne['date_lecture'] !== null,
+            'author' => (string) ($ligne['auteur_nom'] ?? ''),
+            'url' => $lien['url'] ?? null,
+            'link_label' => $lien['label'] ?? null
+        ];
+    }
+
+    return [
+        'unread_count' => $nombreNonLues,
+        'notifications' => $notifications
+    ];
+}
+
+function marquerNotificationCommeLue($role, $idUtilisateur, $idNotification) {
+    global $connexion;
+
+    $idNotification = filter_var($idNotification, FILTER_VALIDATE_INT);
+    if ($idNotification === false || $idNotification <= 0) {
+        throw new InvalidArgumentException('Identifiant de notification invalide.');
+    }
+    $req = $connexion->prepare(
+        "UPDATE caissepro_notification
+         SET date_lecture = COALESCE(date_lecture, NOW())
+         WHERE id_notification = ? AND role_destinataire = ? AND id_destinataire = ?"
+    );
+    $req->execute([(int) $idNotification, $role, (int) $idUtilisateur]);
+    if ($req->rowCount() === 0) {
+        $req = $connexion->prepare(
+            "SELECT 1
+             FROM caissepro_notification
+             WHERE id_notification = ? AND role_destinataire = ? AND id_destinataire = ?"
+        );
+        $req->execute([(int) $idNotification, $role, (int) $idUtilisateur]);
+        if (!$req->fetchColumn()) {
+            throw new RuntimeException('Notification introuvable.');
+        }
+    }
+}
+
+function marquerToutesNotificationsCommeLues($role, $idUtilisateur) {
+    global $connexion;
+
+    $req = $connexion->prepare(
+        "UPDATE caissepro_notification
+         SET date_lecture = NOW()
+         WHERE role_destinataire = ? AND id_destinataire = ? AND date_lecture IS NULL"
+    );
+    $req->execute([$role, (int) $idUtilisateur]);
+}
+
+function repondreApiNotificationsAjax($role, $idUtilisateur) {
+    $action = $_POST['action'] ?? '';
+    $actions = ['charger_notifications', 'marquer_notification_lue', 'marquer_toutes_notifications_lues'];
+    if (!in_array($action, $actions, true)) {
+        return false;
+    }
+
+    if ($_SERVER['REQUEST_METHOD'] !== 'POST'
+        || strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) !== 'xmlhttprequest'
+        || ($_SESSION['role'] ?? '') !== $role) {
+        http_response_code(403);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode(['success' => false, 'message' => 'Accès non autorisé.'], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    if (!caisseproTableDisponible('caissepro_notification')) {
+        http_response_code(503);
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => false,
+            'message' => 'Le stockage des notifications n’est pas encore disponible.'
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    try {
+        if ($action === 'charger_notifications') {
+            $donnees = obtenirNotificationsUtilisateur($role, $idUtilisateur);
+        } elseif ($action === 'marquer_notification_lue') {
+            marquerNotificationCommeLue($role, $idUtilisateur, $_POST['id_notification'] ?? 0);
+            $donnees = obtenirNotificationsUtilisateur($role, $idUtilisateur);
+        } else {
+            marquerToutesNotificationsCommeLues($role, $idUtilisateur);
+            $donnees = obtenirNotificationsUtilisateur($role, $idUtilisateur);
+        }
+        http_response_code(200);
+        $reponse = ['success' => true] + $donnees;
+    } catch (PDOException $erreur) {
+        error_log('[CaissePro] Échec de l’API notifications : ' . $erreur->getMessage());
+        http_response_code(500);
+        $reponse = ['success' => false, 'message' => 'Les notifications ne sont pas disponibles pour le moment.'];
+    } catch (InvalidArgumentException | RuntimeException $erreur) {
+        http_response_code(422);
+        $reponse = ['success' => false, 'message' => $erreur->getMessage()];
+    } catch (Throwable $erreur) {
+        error_log('[CaissePro] Erreur inattendue de l’API notifications : '
+            . get_class($erreur) . ' - ' . $erreur->getMessage());
+        http_response_code(500);
+        $reponse = ['success' => false, 'message' => 'Une erreur est survenue pendant le traitement des notifications.'];
+    }
+
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode($reponse, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    exit;
+}
+
+function caisseproNotificationPreferenceActive($role, $idUtilisateur, $typeEvenement) {
+    global $connexion;
+
+    $preferences = caisseproTypesPreferencesNotification($role);
+    if (!array_key_exists($typeEvenement, $preferences)) {
+        throw new InvalidArgumentException('Type de notification invalide.');
+    }
+    if ($typeEvenement === 'compte') {
+        return true;
+    }
+    if (!caisseproTableDisponible('caissepro_notification_preference')) {
+        return (int) $preferences[$typeEvenement] === 1;
+    }
+    $req = $connexion->prepare(
+        "SELECT active FROM caissepro_notification_preference
+         WHERE role_utilisateur = ? AND id_utilisateur = ? AND type_evenement = ?"
+    );
+    $req->execute([$role, (int) $idUtilisateur, $typeEvenement]);
+    $active = $req->fetchColumn();
+    return $active === false
+        ? (int) $preferences[$typeEvenement] === 1
+        : (int) $active === 1;
+}
+
+function caisseproInsererNotification($role, $idUtilisateur, $typeEvenement, $titre, $message, $cleEvenement, $idOperation = null, $idTransfert = null, array $metadonnees = []) {
+    global $connexion;
+
+    if (!caisseproTableDisponible('caissepro_notification')
+        || !caisseproTableDisponible('caissepro_notification_preference')) {
+        error_log('[CaissePro] Notification ignorée : migrations_notifications.sql n’a pas été appliquée.');
+        return false;
+    }
+    if (!caisseproNotificationPreferenceActive($role, $idUtilisateur, $typeEvenement)) {
+        return false;
+    }
+    if (mb_strlen($titre, 'UTF-8') > 160
+        || mb_strlen($message, 'UTF-8') > 500
+        || strlen($cleEvenement) > 120) {
+        throw new InvalidArgumentException('Le contenu de la notification dépasse la taille autorisée.');
+    }
+
+    $req = $connexion->prepare(
+        "INSERT INTO caissepro_notification
+            (role_destinataire, id_destinataire, type_evenement, titre, message,
+             id_operation, id_transfert, auteur_role, auteur_id, auteur_nom,
+             id_caisse, id_categorie, role_utilisateur_cible, id_utilisateur_cible, cle_evenement)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE id_notification = id_notification"
+    );
+    $req->execute([
+        $role,
+        (int) $idUtilisateur,
+        $typeEvenement,
+        $titre,
+        $message,
+        $idOperation !== null ? (int) $idOperation : null,
+        $idTransfert !== null ? (int) $idTransfert : null,
+        in_array($metadonnees['auteur_role'] ?? null, ['administrateur', 'responsable', 'caissier'], true)
+            ? $metadonnees['auteur_role']
+            : null,
+        !empty($metadonnees['auteur_id']) ? (int) $metadonnees['auteur_id'] : null,
+        isset($metadonnees['auteur_nom']) ? mb_substr((string) $metadonnees['auteur_nom'], 0, 160, 'UTF-8') : null,
+        !empty($metadonnees['id_caisse']) ? (int) $metadonnees['id_caisse'] : null,
+        !empty($metadonnees['id_categorie']) ? (int) $metadonnees['id_categorie'] : null,
+        in_array($metadonnees['role_utilisateur_cible'] ?? null, ['administrateur', 'responsable', 'caissier'], true)
+            ? $metadonnees['role_utilisateur_cible']
+            : null,
+        !empty($metadonnees['id_utilisateur_cible']) ? (int) $metadonnees['id_utilisateur_cible'] : null,
+        $cleEvenement
+    ]);
+    return true;
+}
+
+function caisseproExecuterNotificationsApresSucces($contexte, callable $traitement) {
+    global $connexion;
+
+    $transactionPossedee = !$connexion->inTransaction();
+    static $numeroSavepoint = 0;
+    $savepoint = null;
+    if ($transactionPossedee) {
+        $connexion->beginTransaction();
+    } else {
+        $savepoint = 'caissepro_notifications_' . (++$numeroSavepoint);
+        $connexion->exec('SAVEPOINT ' . $savepoint);
+    }
+    try {
+        $traitement();
+        if ($transactionPossedee) {
+            $connexion->commit();
+        } else {
+            $connexion->exec('RELEASE SAVEPOINT ' . $savepoint);
+        }
+        return true;
+    } catch (PDOException $erreur) {
+        if ($transactionPossedee && $connexion->inTransaction()) {
+            $connexion->rollBack();
+        } elseif ($savepoint !== null && $connexion->inTransaction()) {
+            $connexion->exec('ROLLBACK TO SAVEPOINT ' . $savepoint);
+            $connexion->exec('RELEASE SAVEPOINT ' . $savepoint);
+        }
+        error_log('[CaissePro] Notifications non enregistrées (' . $contexte . ') : ' . $erreur->getMessage());
+        return false;
+    } catch (Throwable $erreur) {
+        if ($transactionPossedee && $connexion->inTransaction()) {
+            $connexion->rollBack();
+        } elseif ($savepoint !== null && $connexion->inTransaction()) {
+            $connexion->exec('ROLLBACK TO SAVEPOINT ' . $savepoint);
+            $connexion->exec('RELEASE SAVEPOINT ' . $savepoint);
+        }
+        throw $erreur;
+    }
+}
+
+function caisseproAjouterDestinataireNotification(array &$destinataires, $role, $idUtilisateur, $idOperation = null, $idCaisse = null) {
+    $idUtilisateur = (int) $idUtilisateur;
+    if ($idUtilisateur <= 0) {
+        return;
+    }
+    $cle = $role . ':' . $idUtilisateur;
+    if (!isset($destinataires[$cle])) {
+        $destinataires[$cle] = [
+            'role' => $role,
+            'id' => $idUtilisateur,
+            'operation' => $idOperation !== null ? (int) $idOperation : null,
+            'caisse' => $idCaisse !== null ? (int) $idCaisse : null
+        ];
+    } elseif ($destinataires[$cle]['operation'] === null && $idOperation !== null) {
+        $destinataires[$cle]['operation'] = (int) $idOperation;
+    }
+    if (isset($destinataires[$cle]) && $destinataires[$cle]['caisse'] === null && $idCaisse !== null) {
+        $destinataires[$cle]['caisse'] = (int) $idCaisse;
+    }
+}
+
+function caisseproObtenirAdministrateursActifs() {
+    global $connexion;
+
+    $req = $connexion->query(
+        "SELECT id_admin FROM administrateur
+         WHERE statut = 'Actif' AND etat = 'Actif'"
+    );
+    return array_map('intval', $req->fetchAll(PDO::FETCH_COLUMN));
+}
+
+function caisseproObtenirUtilisateursActifsCaisse($role, $idCaisse) {
+    global $connexion;
+
+    if ($role === 'responsable') {
+        $req = $connexion->prepare(
+            "SELECT DISTINCT r.id_responsable
+             FROM caisse_responsable cr
+             INNER JOIN responsable r ON r.id_responsable = cr.id_responsable
+             WHERE cr.id_caisse = ? AND r.statut = 'Actif' AND r.etat = 'Actif'"
+        );
+    } elseif ($role === 'caissier') {
+        $req = $connexion->prepare(
+            "SELECT DISTINCT c.id_caissier
+             FROM caisse_caissier cc
+             INNER JOIN caissier c ON c.id_caissier = cc.id_caissier
+             WHERE cc.id_caisse = ? AND c.statut = 'Actif' AND c.etat = 'Actif'"
+        );
+    } else {
+        throw new InvalidArgumentException('Rôle invalide pour la recherche des affiliés.');
+    }
+    $req->execute([(int) $idCaisse]);
+    return array_map('intval', $req->fetchAll(PDO::FETCH_COLUMN));
+}
+
+function caisseproNomUtilisateurNotification($role, $idUtilisateur) {
+    global $connexion;
+
+    $tables = [
+        'administrateur' => ['table' => 'administrateur', 'cle' => 'id_admin'],
+        'responsable' => ['table' => 'responsable', 'cle' => 'id_responsable'],
+        'caissier' => ['table' => 'caissier', 'cle' => 'id_caissier']
+    ];
+    if (!isset($tables[$role])) {
+        throw new InvalidArgumentException('Rôle utilisateur invalide pour l’auteur de notification.');
+    }
+    $table = $tables[$role]['table'];
+    $cle = $tables[$role]['cle'];
+    $req = $connexion->prepare("SELECT CONCAT(prenom, ' ', nom) FROM `$table` WHERE `$cle` = ?");
+    $req->execute([(int) $idUtilisateur]);
+    $nom = $req->fetchColumn();
+    return $nom === false ? '' : trim((string) $nom);
+}
+
+function caisseproMetadonneesAuteurNotification($role, $idUtilisateur, array $metadonnees = []) {
+    if (!in_array($role, ['administrateur', 'responsable', 'caissier'], true)) {
+        throw new InvalidArgumentException('Rôle utilisateur invalide pour l’auteur de notification.');
+    }
+    $metadonnees['auteur_role'] = $role;
+    $metadonnees['auteur_id'] = (int) $idUtilisateur;
+    if (!isset($metadonnees['auteur_nom'])) {
+        $metadonnees['auteur_nom'] = caisseproNomUtilisateurNotification($role, $idUtilisateur);
+    }
+    return $metadonnees;
+}
+
+function caisseproEnvoyerNotificationsDestinataires(
+    array $destinataires,
+    $type,
+    $titre,
+    $message,
+    $cleEvenement,
+    $roleAuteur,
+    $idAuteur,
+    array $metadonnees = [],
+    $idTransfert = null,
+    $contexte = 'événement'
+) {
+    $metadonnees = caisseproMetadonneesAuteurNotification($roleAuteur, $idAuteur, $metadonnees);
+    return caisseproExecuterNotificationsApresSucces($contexte, static function () use (
+        $destinataires,
+        $type,
+        $titre,
+        $message,
+        $cleEvenement,
+        $metadonnees,
+        $idTransfert
+    ) {
+        foreach ($destinataires as $destinataire) {
+            $messageDestinataire = is_callable($message)
+                ? $message($destinataire)
+                : $message;
+            $metadonneesDestinataire = $metadonnees;
+            if (!empty($destinataire['caisse'])) {
+                $metadonneesDestinataire['id_caisse'] = (int) $destinataire['caisse'];
+            }
+            caisseproInsererNotification(
+                $destinataire['role'],
+                $destinataire['id'],
+                $type,
+                $titre,
+                $messageDestinataire,
+                $cleEvenement,
+                $destinataire['operation'] ?? null,
+                $idTransfert,
+                $metadonneesDestinataire
+            );
+        }
+    });
+}
+
+function notifierOperationSoumise($idOperation, $roleAuteur, $idAuteur) {
+    global $connexion;
+
+    $req = $connexion->prepare(
+        "SELECT o.id_caisse, o.reference, c.nom AS nom_caisse
+         FROM operation o
+         INNER JOIN caisse c ON c.id_caisse = o.id_caisse
+         WHERE o.id_operation = ?"
+    );
+    $req->execute([(int) $idOperation]);
+    $operation = $req->fetch(PDO::FETCH_ASSOC);
+    if (!$operation) {
+        return true;
+    }
+
+    $destinataires = [];
+    foreach (caisseproObtenirAdministrateursActifs() as $idAdmin) {
+        if ($roleAuteur !== 'administrateur' || $idAdmin !== (int) $idAuteur) {
+            caisseproAjouterDestinataireNotification($destinataires, 'administrateur', $idAdmin, (int) $idOperation);
+        }
+    }
+    foreach (['responsable', 'caissier'] as $role) {
+        foreach (caisseproObtenirUtilisateursActifsCaisse($role, (int) $operation['id_caisse']) as $idConcerne) {
+            caisseproAjouterDestinataireNotification(
+                $destinataires,
+                $role,
+                $idConcerne,
+                (int) $idOperation,
+                (int) $operation['id_caisse']
+            );
+        }
+    }
+    if (in_array($roleAuteur, ['responsable', 'caissier'], true)) {
+        caisseproAjouterDestinataireNotification(
+            $destinataires,
+            $roleAuteur,
+            $idAuteur,
+            (int) $idOperation,
+            (int) $operation['id_caisse']
+        );
+    }
+
+    $nomAuteur = caisseproNomUtilisateurNotification($roleAuteur, $idAuteur);
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        'operation_soumise',
+        'Opération soumise à validation',
+        ($nomAuteur !== '' ? $nomAuteur : 'Un utilisateur') . ' a soumis l’opération '
+            . $operation['reference'] . ' pour la caisse « ' . $operation['nom_caisse'] . ' ».',
+        'operation_soumise:' . (int) $idOperation,
+        $roleAuteur,
+        $idAuteur,
+        ['id_caisse' => (int) $operation['id_caisse']],
+        null,
+        'opération soumise'
+    );
+}
+
+function notifierTransfertSoumis($idTransfert, $roleAuteur, $idAuteur) {
+    global $connexion;
+
+    $req = $connexion->prepare(
+        "SELECT t.id_transfert, t.id_operation_sortie, t.id_operation_entree,
+                os.id_caisse AS id_caisse_source, oe.id_caisse AS id_caisse_destination,
+                cs.nom AS nom_caisse_source, cd.nom AS nom_caisse_destination
+         FROM transfert_caisse t
+         INNER JOIN operation os ON os.id_operation = t.id_operation_sortie
+         INNER JOIN operation oe ON oe.id_operation = t.id_operation_entree
+         INNER JOIN caisse cs ON cs.id_caisse = os.id_caisse
+         INNER JOIN caisse cd ON cd.id_caisse = oe.id_caisse
+         WHERE t.id_transfert = ?"
+    );
+    $req->execute([(int) $idTransfert]);
+    $transfert = $req->fetch(PDO::FETCH_ASSOC);
+    if (!$transfert) {
+        return true;
+    }
+
+    $destinataires = [];
+    foreach (caisseproObtenirAdministrateursActifs() as $idAdmin) {
+        if ($roleAuteur === 'administrateur' && $idAdmin === (int) $idAuteur) {
+            continue;
+        }
+        caisseproAjouterDestinataireNotification(
+            $destinataires,
+            'administrateur',
+            $idAdmin,
+            (int) $transfert['id_operation_sortie']
+        );
+    }
+    foreach (['id_caisse_source', 'id_caisse_destination'] as $caisseCle) {
+        $idOperation = $caisseCle === 'id_caisse_source'
+            ? (int) $transfert['id_operation_sortie']
+            : (int) $transfert['id_operation_entree'];
+        foreach (['responsable', 'caissier'] as $role) {
+            foreach (caisseproObtenirUtilisateursActifsCaisse($role, (int) $transfert[$caisseCle]) as $idUtilisateur) {
+                caisseproAjouterDestinataireNotification(
+                    $destinataires,
+                    $role,
+                    $idUtilisateur,
+                    $idOperation,
+                    (int) $transfert[$caisseCle]
+                );
+            }
+        }
+    }
+
+    $cleEvenement = 'transfert_soumis:' . (int) $idTransfert;
+    $nomAuteur = caisseproNomUtilisateurNotification($roleAuteur, $idAuteur);
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        'operation_soumise',
+        'Transfert soumis à validation',
+        ($nomAuteur !== '' ? $nomAuteur : 'Un utilisateur') . ' a soumis un transfert de « '
+            . $transfert['nom_caisse_source'] . ' » vers « '
+            . $transfert['nom_caisse_destination'] . ' ».',
+        $cleEvenement,
+        $roleAuteur,
+        $idAuteur,
+        [],
+        (int) $transfert['id_transfert'],
+        'transfert soumis'
+    );
+}
+
+function notifierResultatTransfert($idTransfert, $statut, $roleActeur, $idActeur) {
+    global $connexion;
+
+    $req = $connexion->prepare(
+        "SELECT t.id_transfert, t.id_operation_sortie, t.id_operation_entree,
+                os.id_caisse AS id_caisse_source, oe.id_caisse AS id_caisse_destination,
+                cs.nom AS nom_caisse_source, cd.nom AS nom_caisse_destination
+         FROM transfert_caisse t
+         INNER JOIN operation os ON os.id_operation = t.id_operation_sortie
+         INNER JOIN operation oe ON oe.id_operation = t.id_operation_entree
+         INNER JOIN caisse cs ON cs.id_caisse = os.id_caisse
+         INNER JOIN caisse cd ON cd.id_caisse = oe.id_caisse
+         WHERE t.id_transfert = ?"
+    );
+    $req->execute([(int) $idTransfert]);
+    $transfert = $req->fetch(PDO::FETCH_ASSOC);
+    if (!$transfert || !in_array($statut, ['valider', 'rejeter'], true)) {
+        return true;
+    }
+
+    $destinataires = [];
+    foreach (caisseproObtenirAdministrateursActifs() as $idAdmin) {
+        if ($roleActeur !== 'administrateur' || $idAdmin !== (int) $idActeur) {
+            caisseproAjouterDestinataireNotification(
+                $destinataires,
+                'administrateur',
+                $idAdmin,
+                (int) $transfert['id_operation_sortie']
+            );
+        }
+    }
+    foreach (['id_caisse_source', 'id_caisse_destination'] as $caisseCle) {
+        $idOperation = $caisseCle === 'id_caisse_source'
+            ? (int) $transfert['id_operation_sortie']
+            : (int) $transfert['id_operation_entree'];
+        foreach (['responsable', 'caissier'] as $role) {
+            foreach (caisseproObtenirUtilisateursActifsCaisse($role, (int) $transfert[$caisseCle]) as $idUtilisateur) {
+                caisseproAjouterDestinataireNotification(
+                    $destinataires,
+                    $role,
+                    $idUtilisateur,
+                    $idOperation,
+                    (int) $transfert[$caisseCle]
+                );
+            }
+        }
+    }
+
+    $typeNotification = $statut === 'valider' ? 'transfert_valide' : 'transfert_rejete';
+    $titre = $statut === 'valider' ? 'Transfert validé' : 'Transfert rejeté';
+    $nomActeur = caisseproNomUtilisateurNotification($roleActeur, $idActeur);
+    $message = ($nomActeur !== '' ? $nomActeur : 'Un utilisateur') . ' a '
+        . ($statut === 'valider' ? 'validé' : 'rejeté')
+        . ' le transfert de « ' . $transfert['nom_caisse_source'] . ' » vers « '
+        . $transfert['nom_caisse_destination'] . ' ».';
+    $cleEvenement = 'transfert:' . (int) $idTransfert . ':' . $statut;
+
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        $typeNotification,
+        $titre,
+        $message,
+        $cleEvenement,
+        $roleActeur,
+        $idActeur,
+        [],
+        (int) $transfert['id_transfert'],
+        'transfert traité'
+    );
+}
+
+function notifierResultatOperation($idOperation, $statut, $roleActeur, $idActeur) {
+    global $connexion;
+
+    $req = $connexion->prepare(
+        "SELECT o.reference, o.id_caisse, c.nom AS nom_caisse,
+                o.saisi_par_role, o.saisi_par_id, t.id_transfert
+         FROM operation o
+         INNER JOIN caisse c ON c.id_caisse = o.id_caisse
+         LEFT JOIN transfert_caisse t
+           ON t.id_operation_sortie = o.id_operation
+           OR t.id_operation_entree = o.id_operation
+           OR t.id_operation_depense = o.id_operation
+         WHERE o.id_operation = ?"
+    );
+    $req->execute([(int) $idOperation]);
+    $operation = $req->fetch(PDO::FETCH_ASSOC);
+    if (!$operation || !in_array($statut, ['valider', 'rejeter'], true)) {
+        return true;
+    }
+    if ($operation['id_transfert'] !== null) {
+        return notifierResultatTransfert((int) $operation['id_transfert'], $statut, $roleActeur, $idActeur);
+    }
+
+    $destinataires = [];
+    if (in_array($operation['saisi_par_role'], ['administrateur', 'responsable', 'caissier'], true)) {
+        caisseproAjouterDestinataireNotification(
+            $destinataires,
+            $operation['saisi_par_role'],
+            (int) $operation['saisi_par_id'],
+            (int) $idOperation
+        );
+    }
+    foreach (caisseproObtenirAdministrateursActifs() as $idAdmin) {
+        if ($roleActeur !== 'administrateur' || $idAdmin !== (int) $idActeur) {
+            caisseproAjouterDestinataireNotification($destinataires, 'administrateur', $idAdmin, (int) $idOperation);
+        }
+        foreach (['responsable', 'caissier'] as $roleConcerne) {
+            foreach (caisseproObtenirUtilisateursActifsCaisse($roleConcerne, (int) $operation['id_caisse']) as $idConcerne) {
+                if ($roleConcerne === $roleActeur && $idConcerne === (int) $idActeur) {
+                    continue;
+                }
+                caisseproAjouterDestinataireNotification(
+                    $destinataires,
+                    $roleConcerne,
+                    $idConcerne,
+                    (int) $idOperation,
+                    (int) $operation['id_caisse']
+                );
+            }
+        }
+    }
+
+    $typeNotification = $statut === 'valider' ? 'operation_validee' : 'operation_rejetee';
+    $titre = $statut === 'valider' ? 'Opération validée' : 'Opération rejetée';
+    $nomActeur = caisseproNomUtilisateurNotification($roleActeur, $idActeur);
+    $message = ($nomActeur !== '' ? $nomActeur : 'Un utilisateur') . ' a '
+        . ($statut === 'valider' ? 'validé' : 'rejeté')
+        . ' l’opération ' . $operation['reference'] . ' pour la caisse « '
+        . $operation['nom_caisse'] . ' ».';
+    $cleEvenement = 'operation_' . $statut . ':' . (int) $idOperation;
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        $typeNotification,
+        $titre,
+        $message,
+        $cleEvenement,
+        $roleActeur,
+        $idActeur,
+        ['id_caisse' => (int) $operation['id_caisse']],
+        null,
+        'opération traitée'
+    );
+}
+
+function notifierCompteUtilisateur($role, $idUtilisateur, $message) {
+    $cleEvenement = 'compte:' . bin2hex(random_bytes(24));
+    return caisseproExecuterNotificationsApresSucces('compte utilisateur', static function () use ($role, $idUtilisateur, $message, $cleEvenement) {
+        caisseproInsererNotification(
+            $role,
+            (int) $idUtilisateur,
+            'compte',
+            'Activité de votre compte',
+            $message,
+            $cleEvenement
+        );
+    });
+}
+
+function notifierEvenementAdministratif($idActeur, $message) {
+    $destinataires = array_filter(
+        caisseproObtenirAdministrateursActifs(),
+        static fn($idAdmin) => $idAdmin !== (int) $idActeur
+    );
+    $cleEvenement = 'admin:' . bin2hex(random_bytes(24));
+    return caisseproExecuterNotificationsApresSucces('événement administratif', static function () use ($destinataires, $message, $cleEvenement) {
+        foreach ($destinataires as $idAdmin) {
+            caisseproInsererNotification(
+                'administrateur',
+                $idAdmin,
+                'evenement_admin',
+                'Événement administratif important',
+                $message,
+                $cleEvenement
+            );
+        }
+    });
+}
+
+function notifierEvenementCaisse($idCaisse, $message) {
+    $destinataires = [];
+    foreach (['responsable', 'caissier'] as $role) {
+        foreach (caisseproObtenirUtilisateursActifsCaisse($role, $idCaisse) as $idUtilisateur) {
+            caisseproAjouterDestinataireNotification($destinataires, $role, $idUtilisateur);
+        }
+    }
+    $cleEvenement = 'caisse:' . bin2hex(random_bytes(24));
+    return caisseproExecuterNotificationsApresSucces('événement de caisse', static function () use ($destinataires, $message, $cleEvenement) {
+        foreach ($destinataires as $destinataire) {
+            caisseproInsererNotification(
+                $destinataire['role'],
+                $destinataire['id'],
+                'evenement_admin',
+                'Événement concernant votre caisse',
+                $message,
+                $cleEvenement
+            );
+        }
+    });
+}
+
+function notifierSoldeCaisseDevenuNegatif($idCaisse, $idOperation, $roleActeur, $idActeur) {
+    global $connexion;
+
+    $req = $connexion->prepare(
+        "SELECT nom FROM caisse WHERE id_caisse = ?"
+    );
+    $req->execute([(int) $idCaisse]);
+    $nomCaisse = $req->fetchColumn();
+    if ($nomCaisse === false) {
+        return true;
+    }
+
+    $destinataires = [];
+    foreach (caisseproObtenirAdministrateursActifs() as $idAdmin) {
+        caisseproAjouterDestinataireNotification($destinataires, 'administrateur', $idAdmin, $idOperation);
+    }
+    foreach (['responsable', 'caissier'] as $role) {
+        foreach (caisseproObtenirUtilisateursActifsCaisse($role, $idCaisse) as $idUtilisateur) {
+            caisseproAjouterDestinataireNotification($destinataires, $role, $idUtilisateur, $idOperation);
+        }
+    }
+
+    $cleEvenement = 'solde_negatif:' . (int) $idOperation . ':' . (int) $idCaisse;
+    $nomActeur = caisseproNomUtilisateurNotification($roleActeur, $idActeur);
+    $message = 'Le solde de la caisse « ' . $nomCaisse . ' » est devenu négatif après une validation'
+        . ($nomActeur !== '' ? ' effectuée par ' . $nomActeur : '') . '.';
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        'solde_negatif',
+        'Solde de caisse négatif',
+        $message,
+        $cleEvenement,
+        $roleActeur,
+        $idActeur,
+        ['id_caisse' => (int) $idCaisse],
+        null,
+        'solde de caisse négatif'
+    );
+}
+
+function notifierSoldesDevenusNegatifsApresValidation($idOperation, $roleActeur, $idActeur) {
+    global $connexion;
+
+    $transfert = obtenirTransfertCaisseAssocie((int) $idOperation);
+    $idsOperations = [(int) $idOperation];
+    if ($transfert) {
+        $idsOperations = [
+            (int) $transfert['id_operation_sortie'],
+            (int) $transfert['id_operation_entree']
+        ];
+        if ($transfert['id_operation_depense'] !== null) {
+            $idsOperations[] = (int) $transfert['id_operation_depense'];
+        }
+    }
+    $idsOperations = array_values(array_unique($idsOperations));
+    $placeholders = implode(', ', array_fill(0, count($idsOperations), '?'));
+    $req = $connexion->prepare(
+        "SELECT o.id_operation, o.id_caisse, o.montant,
+                COALESCE(o.type_flux, cat.type_flux) AS type_flux
+         FROM operation o
+         LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+         WHERE o.id_operation IN ($placeholders)
+           AND o.statut_de_validation = 'valider'"
+    );
+    $req->execute($idsOperations);
+
+    $mouvementsParCaisse = [];
+    foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $operation) {
+        $idCaisse = (int) $operation['id_caisse'];
+        $typeFlux = $operation['type_flux'];
+        if (!in_array($typeFlux, ['entree', 'sortie'], true)) {
+            continue;
+        }
+        if (!isset($mouvementsParCaisse[$idCaisse])) {
+            $mouvementsParCaisse[$idCaisse] = [
+                'variation' => 0,
+                'id_operation' => (int) $operation['id_operation']
+            ];
+        } elseif ((int) $operation['id_operation'] < $mouvementsParCaisse[$idCaisse]['id_operation']) {
+            $mouvementsParCaisse[$idCaisse]['id_operation'] = (int) $operation['id_operation'];
+        }
+        $mouvementsParCaisse[$idCaisse]['variation'] += $typeFlux === 'entree'
+            ? (float) $operation['montant']
+            : -(float) $operation['montant'];
+    }
+
+    $notificationsReussies = true;
+    foreach ($mouvementsParCaisse as $idCaisse => $mouvement) {
+        $soldeApres = (float) obtenirSoldeCaisse($idCaisse);
+        $soldeAvant = $soldeApres - $mouvement['variation'];
+        if ($soldeAvant >= 0 && $soldeApres < 0) {
+            $notificationsReussies = notifierSoldeCaisseDevenuNegatif(
+                $idCaisse,
+                $mouvement['id_operation'],
+                $roleActeur,
+                $idActeur
+            ) && $notificationsReussies;
+        }
+    }
+    return $notificationsReussies;
+}
+
+function caisseproCapturerCaisseNotification($idCaisse) {
+    global $connexion;
+
+    $req = $connexion->prepare(
+        "SELECT id_caisse, nom, etat FROM caisse WHERE id_caisse = ?"
+    );
+    $req->execute([(int) $idCaisse]);
+    $caisse = $req->fetch(PDO::FETCH_ASSOC);
+    if (!$caisse) {
+        return null;
+    }
+    $caisse['membres'] = [];
+    foreach (['responsable', 'caissier'] as $role) {
+        foreach (obtenirAffiliationsCaisse($role, (int) $idCaisse) as $membre) {
+            $caisse['membres'][] = [
+                'role' => $role,
+                'id' => (int) $membre['id_utilisateur'],
+                'nom' => trim((string) $membre['prenom'] . ' ' . (string) $membre['nom'])
+            ];
+        }
+    }
+    return $caisse;
+}
+
+function caisseproCapturerUtilisateurNotification($role, $idUtilisateur) {
+    global $connexion;
+
+    $tables = [
+        'administrateur' => ['table' => 'administrateur', 'cle' => 'id_admin'],
+        'responsable' => ['table' => 'responsable', 'cle' => 'id_responsable'],
+        'caissier' => ['table' => 'caissier', 'cle' => 'id_caissier']
+    ];
+    if (!isset($tables[$role]) || (int) $idUtilisateur <= 0) {
+        return null;
+    }
+    $table = $tables[$role]['table'];
+    $cle = $tables[$role]['cle'];
+    $req = $connexion->prepare(
+        "SELECT `$cle` AS id, nom, prenom, email, statut, etat,
+                SHA2(mot_de_passe, 256) AS password_signature
+         FROM `$table` WHERE `$cle` = ?"
+    );
+    $req->execute([(int) $idUtilisateur]);
+    $utilisateur = $req->fetch(PDO::FETCH_ASSOC);
+    if (!$utilisateur) {
+        return null;
+    }
+
+    $utilisateur['role'] = $role;
+    $utilisateur['caisses'] = [];
+    if ($role === 'responsable' || $role === 'caissier') {
+        $tableAffiliation = $role === 'responsable' ? 'caisse_responsable' : 'caisse_caissier';
+        $colonne = $role === 'responsable' ? 'id_responsable' : 'id_caissier';
+        $req = $connexion->prepare(
+            "SELECT id_caisse FROM `$tableAffiliation` WHERE `$colonne` = ?"
+        );
+        $req->execute([(int) $idUtilisateur]);
+        foreach ($req->fetchAll(PDO::FETCH_COLUMN) as $idCaisse) {
+            $caisse = caisseproCapturerCaisseNotification((int) $idCaisse);
+            if ($caisse !== null) {
+                $utilisateur['caisses'][(int) $idCaisse] = $caisse;
+            }
+        }
+    }
+    return $utilisateur;
+}
+
+function caisseproCapturerContexteActionNotification($action, array $donnees) {
+    global $connexion;
+
+    $contexte = [];
+    $idCaisse = (int) ($donnees['id_caisse'] ?? 0);
+    $idCategorie = (int) ($donnees['id_categorie'] ?? 0);
+    $idUtilisateur = (int) ($donnees['id'] ?? $donnees['id_caissier'] ?? $_SESSION['id'] ?? 0);
+    $roleUtilisateur = (string) ($donnees['role'] ?? $_SESSION['role'] ?? 'caissier');
+
+    if (in_array($action, [
+        'modifier_caisse', 'supprimer_caisse', 'desactiver_caisse',
+        'reactiver_caisse', 'affilier_utilisateur_caisse',
+        'supprimer_affiliation_caisse'
+    ], true)) {
+        $contexte['caisse_avant'] = caisseproCapturerCaisseNotification($idCaisse);
+    } elseif ($action === 'mettre_a_jour_affiliations_caissier') {
+        $contexte['utilisateur_avant'] = caisseproCapturerUtilisateurNotification('caissier', $idUtilisateur);
+    }
+
+    if (in_array($action, [
+        'modifier_utilisateur', 'supprimer_utilisateur',
+        'desactiver_utilisateur', 'reactiver_utilisateur'
+    ], true)) {
+        $contexte['utilisateur_avant'] = caisseproCapturerUtilisateurNotification($roleUtilisateur, $idUtilisateur);
+    }
+    if (in_array($action, ['modifier_profil', 'modifier_mot_de_passe'], true)) {
+        $contexte['utilisateur_avant'] = caisseproCapturerUtilisateurNotification($roleUtilisateur, $idUtilisateur);
+    }
+
+    if (in_array($action, [
+        'modifier_categorie', 'supprimer_categorie',
+        'desactiver_categorie', 'reactiver_categorie'
+    ], true) && $idCategorie > 0) {
+        $req = $connexion->prepare(
+            "SELECT id_categorie, libelle, type_flux, etat
+             FROM categorie WHERE id_categorie = ?"
+        );
+        $req->execute([$idCategorie]);
+        $contexte['categorie_avant'] = $req->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    return $contexte;
+}
+
+function caisseproDestinatairesDepuisCaisse(array $caisse, array &$destinataires, $idOperation = null, $garderReferenceCaisse = true) {
+    foreach ($caisse['membres'] ?? [] as $membre) {
+        caisseproAjouterDestinataireNotification(
+            $destinataires,
+            $membre['role'],
+            $membre['id'],
+            $idOperation,
+            $garderReferenceCaisse ? (int) $caisse['id_caisse'] : null
+        );
+    }
+}
+
+function caisseproDestinatairesCategoriesActifs() {
+    global $connexion;
+
+    $destinataires = [];
+    $req = $connexion->query(
+        "SELECT DISTINCT 'responsable' AS role, r.id_responsable AS id
+         FROM responsable r
+         INNER JOIN caisse_responsable cr ON cr.id_responsable = r.id_responsable
+         INNER JOIN caisse c ON c.id_caisse = cr.id_caisse
+         WHERE r.statut = 'Actif' AND r.etat = 'Actif'"
+            . conditionEtatGestion('c', 'actif') . "
+         UNION
+         SELECT DISTINCT 'caissier' AS role, ca.id_caissier AS id
+         FROM caissier ca
+         INNER JOIN caisse_caissier cc ON cc.id_caissier = ca.id_caissier
+         INNER JOIN caisse c ON c.id_caisse = cc.id_caisse
+         WHERE ca.statut = 'Actif' AND ca.etat = 'Actif'"
+            . conditionEtatGestion('c', 'actif')
+    );
+    foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        caisseproAjouterDestinataireNotification(
+            $destinataires,
+            $ligne['role'],
+            (int) $ligne['id']
+        );
+    }
+    return $destinataires;
+}
+
+function caisseproCleEvenementNotification($type, $action, $idObjet, $empreinte = '') {
+    return substr(
+        $type . ':' . $action . ':' . (int) $idObjet . ':' . hash('sha256', (string) $empreinte),
+        0,
+        120
+    );
+}
+
+function caisseproNotifierUtilisateurCible(
+    $roleCible,
+    $idCible,
+    $titre,
+    $message,
+    $roleAuteur,
+    $idAuteur,
+    $cleEvenement,
+    array $metadonnees = []
+) {
+    $destinataires = [];
+    caisseproAjouterDestinataireNotification($destinataires, $roleCible, $idCible);
+    $metadonnees['role_utilisateur_cible'] = $roleCible;
+    $metadonnees['id_utilisateur_cible'] = (int) $idCible;
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        'compte',
+        $titre,
+        $message,
+        $cleEvenement,
+        $roleAuteur,
+        $idAuteur,
+        $metadonnees,
+        null,
+        'compte utilisateur'
+    );
+}
+
+function caisseproNotifierAdministrateursEvenement($roleAuteur, $idAuteur, $message, $cleEvenement, array $metadonnees = []) {
+    $destinataires = [];
+    foreach (caisseproObtenirAdministrateursActifs() as $idAdmin) {
+        if ($roleAuteur === 'administrateur' && (int) $idAdmin === (int) $idAuteur) {
+            continue;
+        }
+        caisseproAjouterDestinataireNotification($destinataires, 'administrateur', $idAdmin);
+    }
+    if (!$destinataires) {
+        return true;
+    }
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        'evenement_admin',
+        'Événement administratif important',
+        $message,
+        $cleEvenement,
+        $roleAuteur,
+        $idAuteur,
+        $metadonnees,
+        null,
+        'événement administratif'
+    );
+}
+
+function caisseproMembresCaisseParCle(?array $caisse) {
+    $membres = [];
+    foreach ($caisse['membres'] ?? [] as $membre) {
+        $membres[$membre['role'] . ':' . (int) $membre['id']] = $membre;
+    }
+    return $membres;
+}
+
+function caisseproNotifierAffiliationsModifiees(
+    array $avant,
+    ?array $apres,
+    $roleAuteur,
+    $idAuteur,
+    $cleBase
+) {
+    $anciensMembres = caisseproMembresCaisseParCle($avant);
+    $nouveauxMembres = caisseproMembresCaisseParCle($apres);
+    $cles = array_unique(array_merge(array_keys($anciensMembres), array_keys($nouveauxMembres)));
+    $reussite = true;
+    $nomAuteur = caisseproNomUtilisateurNotification($roleAuteur, $idAuteur);
+    $nomAuteur = $nomAuteur !== '' ? $nomAuteur : 'Un administrateur';
+    $idCaisse = (int) ($avant['id_caisse'] ?? $apres['id_caisse'] ?? 0);
+    $nomCaisse = (string) ($avant['nom'] ?? $apres['nom'] ?? 'caisse');
+
+    foreach ($cles as $cleMembre) {
+        $ajoute = !isset($anciensMembres[$cleMembre]) && isset($nouveauxMembres[$cleMembre]);
+        $retire = isset($anciensMembres[$cleMembre]) && !isset($nouveauxMembres[$cleMembre]);
+        if (!$ajoute && !$retire) {
+            continue;
+        }
+        $membre = $ajoute ? $nouveauxMembres[$cleMembre] : $anciensMembres[$cleMembre];
+        $destinataires = [];
+        caisseproAjouterDestinataireNotification(
+            $destinataires,
+            $membre['role'],
+            $membre['id'],
+            null,
+            isset($nouveauxMembres[$cleMembre]) ? $idCaisse : null
+        );
+        foreach ($nouveauxMembres as $autreMembre) {
+            if ($autreMembre['role'] === $membre['role'] && (int) $autreMembre['id'] === (int) $membre['id']) {
+                continue;
+            }
+            caisseproAjouterDestinataireNotification(
+                $destinataires,
+                $autreMembre['role'],
+                $autreMembre['id'],
+                null,
+                $apres ? $idCaisse : null
+            );
+        }
+        $message = static function ($destinataire) use ($membre, $ajoute, $nomAuteur, $nomCaisse) {
+            $estCible = $destinataire['role'] === $membre['role']
+                && (int) $destinataire['id'] === (int) $membre['id'];
+            if ($ajoute && $estCible) {
+                return $nomAuteur . ' vous a affilié à la caisse « ' . $nomCaisse . ' ».';
+            }
+            if (!$ajoute && $estCible) {
+                return $nomAuteur . ' a supprimé votre affiliation à la caisse « ' . $nomCaisse . ' ».';
+            }
+            return $nomAuteur . ($ajoute ? ' a affilié ' : ' a retiré ')
+                . $membre['nom'] . ($ajoute ? ' à la caisse « ' : ' de la caisse « ')
+                . $nomCaisse . ' ».';
+        };
+        $cleEvenement = substr(
+            $cleBase . ':' . $membre['role'] . ':' . (int) $membre['id']
+                . ':' . ($ajoute ? 'ajout' : 'retrait'),
+            0,
+            120
+        );
+        $reussite = caisseproEnvoyerNotificationsDestinataires(
+            $destinataires,
+            'equipe',
+            $ajoute ? 'Nouvelle affiliation à une caisse' : 'Affiliation à une caisse supprimée',
+            $message,
+            substr($cleEvenement, 0, 120),
+            $roleAuteur,
+            $idAuteur,
+            [],
+            null,
+            'affiliation de caisse'
+        ) && $reussite;
+    }
+    return $reussite;
+}
+
+function caisseproNotifierEvenementCaisse(
+    array $destinataires,
+    $titre,
+    $message,
+    $roleAuteur,
+    $idAuteur,
+    $idCaisse,
+    $cleEvenement,
+    $contexte
+) {
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        'caisse',
+        $titre,
+        $message,
+        $cleEvenement,
+        $roleAuteur,
+        $idAuteur,
+        $idCaisse ? ['id_caisse' => (int) $idCaisse] : [],
+        null,
+        $contexte
+    );
+}
+
+function caisseproNotifierEvenementCategorie(
+    $idCategorie,
+    $libelle,
+    $message,
+    $roleAuteur,
+    $idAuteur,
+    $cleEvenement
+) {
+    $destinataires = caisseproDestinatairesCategoriesActifs();
+    foreach (array_keys($destinataires) as $cleDestinataire) {
+        if ($destinataires[$cleDestinataire]['role'] === $roleAuteur
+            && (int) $destinataires[$cleDestinataire]['id'] === (int) $idAuteur) {
+            unset($destinataires[$cleDestinataire]);
+        }
+    }
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        'categorie',
+        'Catégorie mise à jour',
+        $message,
+        $cleEvenement,
+        $roleAuteur,
+        $idAuteur,
+        $idCategorie ? ['id_categorie' => (int) $idCategorie] : [],
+        null,
+        'événement de catégorie'
+    );
+}
+
+function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array $contexte) {
+    global $connexion;
+
+    $avantCaisse = $contexte['caisse_avant'] ?? null;
+    $avantUtilisateur = $contexte['utilisateur_avant'] ?? null;
+    $idCible = (int) ($contexte['id_utilisateur_cible'] ?? 0);
+    $roleCible = (string) ($contexte['role_cible'] ?? '');
+    $idCaisse = (int) ($contexte['id_caisse'] ?? 0);
+    $idCaisseCree = (int) ($contexte['id_caisse_cree'] ?? 0);
+    $idCategorie = (int) ($contexte['id_categorie'] ?? $contexte['id_categorie_creee'] ?? 0);
+    $nomAuteur = caisseproNomUtilisateurNotification($role, $idUtilisateur);
+    $nomAuteur = $nomAuteur !== '' ? $nomAuteur : 'Un utilisateur';
+    $reussite = true;
+
+    if ($action === 'creer_utilisateur' && $idCible > 0 && $roleCible !== '') {
+        $utilisateurCree = caisseproCapturerUtilisateurNotification($roleCible, $idCible);
+        $messageBienvenue = $utilisateurCree
+            && $utilisateurCree['statut'] === 'Actif'
+            && $utilisateurCree['etat'] === 'Actif'
+                ? $nomAuteur . ' a créé votre compte CaissePro. Vous pouvez vous connecter pour commencer.'
+                : $nomAuteur . ' a créé votre compte CaissePro. Il sera accessible après son activation.';
+        $reussite = caisseproNotifierUtilisateurCible(
+            $roleCible,
+            $idCible,
+            'Bienvenue sur CaissePro',
+            $messageBienvenue,
+            $role,
+            $idUtilisateur,
+            'compte:creation:' . $roleCible . ':' . $idCible,
+            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible]
+        );
+        $reussite = caisseproNotifierAdministrateursEvenement(
+            $role,
+            $idUtilisateur,
+            'Un compte ' . $roleCible . ' a été créé.',
+            'admin:creation_compte:' . $roleCible . ':' . $idCible,
+            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible]
+        ) && $reussite;
+        return $reussite;
+    }
+
+    if (in_array($action, [
+        'modifier_utilisateur', 'supprimer_utilisateur',
+        'desactiver_utilisateur', 'reactiver_utilisateur'
+    ], true) && $idCible > 0 && $roleCible !== '') {
+        $apresUtilisateur = caisseproCapturerUtilisateurNotification($roleCible, $idCible);
+        $empreinteActuelle = $apresUtilisateur
+            ? implode('|', [
+                $apresUtilisateur['nom'],
+                $apresUtilisateur['prenom'],
+                $apresUtilisateur['email'],
+                $apresUtilisateur['statut'],
+                $apresUtilisateur['etat'],
+                $apresUtilisateur['password_signature']
+            ])
+            : 'supprime';
+        $avantEmpreinte = $avantUtilisateur
+            ? implode('|', [
+                $avantUtilisateur['nom'],
+                $avantUtilisateur['prenom'],
+                $avantUtilisateur['email'],
+                $avantUtilisateur['statut'],
+                $avantUtilisateur['etat'],
+                $avantUtilisateur['password_signature']
+            ])
+            : '';
+        if ($action === 'modifier_utilisateur' && $avantEmpreinte === $empreinteActuelle) {
+            return true;
+        }
+        if (in_array($action, ['desactiver_utilisateur', 'reactiver_utilisateur'], true)
+            && $avantUtilisateur && $apresUtilisateur
+            && (string) $avantUtilisateur['etat'] === (string) $apresUtilisateur['etat']) {
+            return true;
+        }
+        $etatCompteModifie = $avantUtilisateur && $apresUtilisateur
+            && (
+                (string) $avantUtilisateur['statut'] !== (string) $apresUtilisateur['statut']
+                || (string) $avantUtilisateur['etat'] !== (string) $apresUtilisateur['etat']
+            );
+
+        if ($action === 'supprimer_utilisateur') {
+            $messageCible = $nomAuteur . ' a supprimé votre compte CaissePro. Cet avis est conservé dans l’historique.';
+        } elseif ($action === 'desactiver_utilisateur') {
+            $messageCible = $nomAuteur . ' a désactivé votre compte CaissePro.';
+        } elseif ($action === 'reactiver_utilisateur') {
+            $messageCible = $nomAuteur . ' a réactivé votre compte CaissePro.';
+        } elseif ($action === 'modifier_utilisateur' && $etatCompteModifie) {
+            $compteActif = $apresUtilisateur
+                && $apresUtilisateur['statut'] === 'Actif'
+                && etatGestionActif($apresUtilisateur['etat']);
+            $messageCible = $nomAuteur . ' a '
+                . ($compteActif ? 'réactivé' : 'désactivé')
+                . ' votre compte CaissePro.';
+        } elseif ($action === 'modifier_utilisateur') {
+            $messageCible = $nomAuteur . ' a modifié les informations de votre compte CaissePro.';
+        } else {
+            $messageCible = $nomAuteur . ' a modifié votre compte CaissePro.';
+        }
+        $cleCompte = caisseproCleEvenementNotification(
+            'compte',
+            $action,
+            $idCible,
+            $empreinteActuelle . '|' . $avantEmpreinte
+        );
+        $reussite = caisseproNotifierUtilisateurCible(
+            $roleCible,
+            $idCible,
+            'Mise à jour de votre compte',
+            $messageCible,
+            $role,
+            $idUtilisateur,
+            $cleCompte,
+            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible]
+        );
+
+        if ($avantUtilisateur && (
+            in_array($action, ['supprimer_utilisateur', 'desactiver_utilisateur', 'reactiver_utilisateur'], true)
+            || ($action === 'modifier_utilisateur' && $etatCompteModifie)
+        )) {
+            foreach ($avantUtilisateur['caisses'] as $caisseAvant) {
+                $destinataires = [];
+                foreach ($caisseAvant['membres'] as $membre) {
+                    if ($membre['role'] !== $roleCible || (int) $membre['id'] !== $idCible) {
+                        caisseproAjouterDestinataireNotification(
+                            $destinataires,
+                            $membre['role'],
+                            $membre['id'],
+                            null,
+                            (int) $caisseAvant['id_caisse']
+                        );
+                    }
+                }
+                $etatMessage = $action === 'supprimer_utilisateur'
+                    ? 'supprimé'
+                    : ($action === 'desactiver_utilisateur'
+                        || ($action === 'modifier_utilisateur' && $apresUtilisateur
+                            && ($apresUtilisateur['statut'] !== 'Actif' || $apresUtilisateur['etat'] !== 'Actif'))
+                        ? 'désactivé'
+                        : 'réactivé');
+                $reussite = caisseproEnvoyerNotificationsDestinataires(
+                    $destinataires,
+                    'equipe',
+                    'Compte d’un membre mis à jour',
+                    $nomAuteur . ' a '
+                        . $etatMessage
+                        . ' le compte de ' . trim($avantUtilisateur['prenom'] . ' ' . $avantUtilisateur['nom'])
+                        . ' affilié à la caisse « ' . $caisseAvant['nom'] . ' ».',
+                    'equipe:' . $action . ':' . $roleCible . ':' . $idCible . ':' . (int) $caisseAvant['id_caisse'],
+                    $role,
+                    $idUtilisateur,
+                    ['id_caisse' => (int) $caisseAvant['id_caisse']],
+                    null,
+                    'changement de compte affilié'
+                ) && $reussite;
+            }
+        }
+
+        $actionCompte = [
+            'modifier_utilisateur' => 'modifié',
+            'supprimer_utilisateur' => 'supprimé',
+            'desactiver_utilisateur' => 'désactivé',
+            'reactiver_utilisateur' => 'réactivé'
+        ][$action];
+        $reussite = caisseproNotifierAdministrateursEvenement(
+            $role,
+            $idUtilisateur,
+            'Le compte ' . $roleCible . ' de ' . trim(($avantUtilisateur['prenom'] ?? '') . ' ' . ($avantUtilisateur['nom'] ?? '')) . ' a été '
+                . $actionCompte . '.',
+            'admin:' . $action . ':' . $roleCible . ':' . $idCible . ':' . substr(hash('sha256', $empreinteActuelle), 0, 16),
+            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible]
+        ) && $reussite;
+        return $reussite;
+    }
+
+    if (in_array($action, [
+        'creer_caisse', 'modifier_caisse', 'supprimer_caisse',
+        'desactiver_caisse', 'reactiver_caisse',
+        'affilier_utilisateur_caisse', 'supprimer_affiliation_caisse',
+        'mettre_a_jour_affiliations_caissier'
+    ], true)) {
+        if ($action === 'mettre_a_jour_affiliations_caissier') {
+            $idCible = (int) ($contexte['id_utilisateur_cible'] ?? 0);
+            $roleCible = 'caissier';
+            $avantUtilisateur = $contexte['utilisateur_avant'] ?? null;
+            $apresUtilisateur = caisseproCapturerUtilisateurNotification('caissier', $idCible);
+            $anciensIds = array_keys($avantUtilisateur['caisses'] ?? []);
+            $nouveauxIds = array_keys($apresUtilisateur['caisses'] ?? []);
+            $anciensIdsTries = array_map('intval', $anciensIds);
+            $nouveauxIdsTries = array_map('intval', $nouveauxIds);
+            sort($anciensIdsTries, SORT_NUMERIC);
+            sort($nouveauxIdsTries, SORT_NUMERIC);
+            foreach (array_unique(array_merge($anciensIds, $nouveauxIds)) as $caisseId) {
+                $avant = $avantUtilisateur['caisses'][$caisseId] ?? null;
+                $apres = $apresUtilisateur['caisses'][$caisseId] ?? null;
+                if ($avant && $apres) {
+                    $reussite = caisseproNotifierAffiliationsModifiees(
+                        $avant,
+                        $apres,
+                        $role,
+                        $idUtilisateur,
+                        'equipe:caisse:' . (int) $caisseId
+                    ) && $reussite;
+                } elseif ($apres) {
+                    $avantVide = $apres;
+                    $avantVide['membres'] = array_values(array_filter(
+                        $apres['membres'],
+                        static fn($membre) => $membre['role'] !== 'caissier' || (int) $membre['id'] !== $idCible
+                    ));
+                    $reussite = caisseproNotifierAffiliationsModifiees(
+                        $avantVide,
+                        $apres,
+                        $role,
+                        $idUtilisateur,
+                        'equipe:caisse:' . (int) $caisseId
+                    ) && $reussite;
+                } elseif ($avant) {
+                    $apresVide = $avant;
+                    $apresVide['membres'] = array_values(array_filter(
+                        $avant['membres'],
+                        static fn($membre) => $membre['role'] !== 'caissier' || (int) $membre['id'] !== $idCible
+                    ));
+                    $reussite = caisseproNotifierAffiliationsModifiees(
+                        $avant,
+                        $apresVide,
+                        $role,
+                        $idUtilisateur,
+                        'equipe:caisse:' . (int) $caisseId
+                    ) && $reussite;
+                }
+            }
+            if ($anciensIdsTries !== $nouveauxIdsTries && $avantUtilisateur) {
+                $reussite = caisseproNotifierAdministrateursEvenement(
+                    $role,
+                    $idUtilisateur,
+                    'Les caisses attribuées à '
+                        . trim($avantUtilisateur['prenom'] . ' ' . $avantUtilisateur['nom'])
+                        . ' ont été mises à jour.',
+                    'admin:equipe:caissier:' . $idCible . ':'
+                        . substr(hash('sha256', implode(',', $anciensIdsTries) . '>' . implode(',', $nouveauxIdsTries)), 0, 16),
+                    ['role_utilisateur_cible' => 'caissier', 'id_utilisateur_cible' => $idCible]
+                ) && $reussite;
+            }
+            return $reussite;
+        }
+
+        $apresCaisse = $idCaisseCree > 0
+            ? caisseproCapturerCaisseNotification($idCaisseCree)
+            : caisseproCapturerCaisseNotification($idCaisse);
+        $idNotificationCaisse = $idCaisseCree > 0 ? $idCaisseCree : $idCaisse;
+
+        if (in_array($action, ['creer_caisse', 'modifier_caisse'], true)) {
+            if ($action === 'creer_caisse' && $apresCaisse) {
+                $destinataires = [];
+                caisseproDestinatairesDepuisCaisse($apresCaisse, $destinataires);
+                $reussite = caisseproNotifierEvenementCaisse(
+                    $destinataires,
+                    'Nouvelle caisse créée',
+                    $nomAuteur . ' a créé la caisse « ' . $apresCaisse['nom'] . ' » et vous y a affilié.',
+                    $role,
+                    $idUtilisateur,
+                    $idNotificationCaisse,
+                    'caisse:creation:' . $idNotificationCaisse,
+                    'création de caisse'
+                );
+            } elseif ($action === 'modifier_caisse' && $avantCaisse && $apresCaisse
+                && (string) $avantCaisse['nom'] !== (string) $apresCaisse['nom']) {
+                $destinataires = [];
+                caisseproDestinatairesDepuisCaisse($avantCaisse, $destinataires, null, false);
+                caisseproDestinatairesDepuisCaisse($apresCaisse, $destinataires);
+                $reussite = caisseproNotifierEvenementCaisse(
+                    $destinataires,
+                    'Caisse mise à jour',
+                    $nomAuteur . ' a renommé la caisse « ' . $avantCaisse['nom'] . ' » en « '
+                        . $apresCaisse['nom'] . ' ».',
+                    $role,
+                    $idUtilisateur,
+                    null,
+                    'caisse:modification:' . $idNotificationCaisse . ':' . substr(hash('sha256', $apresCaisse['nom']), 0, 16),
+                    'modification de caisse'
+                );
+            } elseif (in_array($action, ['desactiver_caisse', 'reactiver_caisse'], true)
+                && $avantCaisse && $apresCaisse
+                && (string) $avantCaisse['etat'] !== (string) $apresCaisse['etat']) {
+                $destinataires = [];
+                caisseproDestinatairesDepuisCaisse($avantCaisse, $destinataires, null, false);
+                $destinatairesActuels = [];
+                caisseproDestinatairesDepuisCaisse($apresCaisse, $destinatairesActuels);
+                $destinataires += $destinatairesActuels;
+                $active = $action === 'reactiver_caisse';
+                $reussite = caisseproNotifierEvenementCaisse(
+                    $destinataires,
+                    $active ? 'Caisse réactivée' : 'Caisse désactivée',
+                    $nomAuteur . ' a ' . ($active ? 'réactivé' : 'désactivé')
+                        . ' la caisse « ' . $apresCaisse['nom'] . ' ».',
+                    $role,
+                    $idUtilisateur,
+                    $idNotificationCaisse,
+                    'caisse:etat:' . $idNotificationCaisse . ':' . $apresCaisse['etat'],
+                    'changement d’état de caisse'
+                );
+            } elseif ($action === 'supprimer_caisse' && $avantCaisse) {
+                $destinataires = [];
+                caisseproDestinatairesDepuisCaisse($avantCaisse, $destinataires, null, false);
+                $reussite = caisseproNotifierEvenementCaisse(
+                    $destinataires,
+                    'Caisse supprimée',
+                    $nomAuteur . ' a supprimé la caisse « ' . $avantCaisse['nom'] . ' ». Son historique métier est conservé.',
+                    $role,
+                    $idUtilisateur,
+                    null,
+                    'caisse:suppression:' . (int) $avantCaisse['id_caisse'],
+                    'suppression de caisse'
+                );
+            }
+        }
+
+        if (in_array($action, ['modifier_caisse', 'affilier_utilisateur_caisse', 'supprimer_affiliation_caisse'], true)
+            && $avantCaisse && $apresCaisse) {
+            $reussite = caisseproNotifierAffiliationsModifiees(
+                $avantCaisse,
+                $apresCaisse,
+                $role,
+                $idUtilisateur,
+                'equipe:caisse:' . (int) $avantCaisse['id_caisse']
+            ) && $reussite;
+        }
+        if (in_array($action, ['affilier_utilisateur_caisse', 'supprimer_affiliation_caisse'], true)
+            && $avantCaisse && $apresCaisse
+            && array_keys(caisseproMembresCaisseParCle($avantCaisse))
+                !== array_keys(caisseproMembresCaisseParCle($apresCaisse))) {
+            $anciensMembres = caisseproMembresCaisseParCle($avantCaisse);
+            $nouveauxMembres = caisseproMembresCaisseParCle($apresCaisse);
+            $idMembreCible = (int) ($contexte['id_utilisateur_cible'] ?? 0);
+            $roleMembreCible = (string) ($contexte['role_cible'] ?? '');
+            $membre = $anciensMembres[$roleMembreCible . ':' . $idMembreCible]
+                ?? $nouveauxMembres[$roleMembreCible . ':' . $idMembreCible]
+                ?? null;
+            $empreinteAffiliation = implode(',', array_keys($anciensMembres))
+                . '>' . implode(',', array_keys($nouveauxMembres));
+            $reussite = caisseproNotifierAdministrateursEvenement(
+                $role,
+                $idUtilisateur,
+                'L’affiliation de ' . ($membre['nom'] ?? 'un utilisateur')
+                    . ' à la caisse « ' . $avantCaisse['nom'] . ' » a été '
+                    . ($action === 'affilier_utilisateur_caisse' ? 'ajoutée.' : 'supprimée.'),
+                'admin:equipe:caisse:' . (int) $avantCaisse['id_caisse'] . ':'
+                    . substr(hash('sha256', $empreinteAffiliation), 0, 16),
+                [
+                    'id_caisse' => (int) $avantCaisse['id_caisse'],
+                    'role_utilisateur_cible' => $roleMembreCible,
+                    'id_utilisateur_cible' => $idMembreCible
+                ]
+            ) && $reussite;
+        }
+
+        $caisseModifiee = $action !== 'modifier_caisse'
+            || ($avantCaisse && $apresCaisse && (
+                (string) $avantCaisse['nom'] !== (string) $apresCaisse['nom']
+                || array_keys(caisseproMembresCaisseParCle($avantCaisse))
+                    !== array_keys(caisseproMembresCaisseParCle($apresCaisse))
+            ));
+        $etatCaisseModifie = !in_array($action, ['desactiver_caisse', 'reactiver_caisse'], true)
+            || ($avantCaisse && $apresCaisse && (string) $avantCaisse['etat'] !== (string) $apresCaisse['etat']);
+        if (in_array($action, ['creer_caisse', 'modifier_caisse', 'supprimer_caisse', 'desactiver_caisse', 'reactiver_caisse'], true)
+            && $caisseModifiee && $etatCaisseModifie) {
+            $nomCaisse = (string) ($apresCaisse['nom'] ?? $avantCaisse['nom'] ?? 'caisse');
+            $empreinteCaisse = json_encode($apresCaisse ?: $avantCaisse, JSON_UNESCAPED_UNICODE);
+            $reussite = caisseproNotifierAdministrateursEvenement(
+                $role,
+                $idUtilisateur,
+                'La caisse « ' . $nomCaisse . ' » a fait l’objet de l’action « ' . $action . ' ».',
+                'admin:caisse:' . $action . ':' . $idNotificationCaisse . ':'
+                    . substr(hash('sha256', (string) $empreinteCaisse), 0, 16),
+                $apresCaisse ? ['id_caisse' => $idNotificationCaisse] : []
+            ) && $reussite;
+        }
+        return $reussite;
+    }
+
+    if (in_array($action, [
+        'creer_categorie', 'modifier_categorie', 'supprimer_categorie',
+        'desactiver_categorie', 'reactiver_categorie'
+    ], true)) {
+        $avantCategorie = $contexte['categorie_avant'] ?? null;
+        $apresCategorie = null;
+        if ($idCategorie > 0) {
+            $req = $connexion->prepare(
+                "SELECT id_categorie, libelle, type_flux, etat
+                 FROM categorie WHERE id_categorie = ?"
+            );
+            $req->execute([$idCategorie]);
+            $apresCategorie = $req->fetch(PDO::FETCH_ASSOC) ?: null;
+        }
+        $libelle = (string) ($apresCategorie['libelle'] ?? $avantCategorie['libelle'] ?? 'catégorie');
+        $changement = $action === 'creer_categorie'
+            || $action === 'supprimer_categorie'
+            || ($avantCategorie && $apresCategorie && (
+                $avantCategorie['libelle'] !== $apresCategorie['libelle']
+                || $avantCategorie['type_flux'] !== $apresCategorie['type_flux']
+                || $avantCategorie['etat'] !== $apresCategorie['etat']
+            ));
+        if (!$changement) {
+            return true;
+        }
+        $verbe = [
+            'creer_categorie' => 'a créé',
+            'modifier_categorie' => 'a modifié',
+            'supprimer_categorie' => 'a supprimé',
+            'desactiver_categorie' => 'a désactivé',
+            'reactiver_categorie' => 'a réactivé'
+        ][$action];
+        $empreinte = json_encode($apresCategorie ?: $avantCategorie, JSON_UNESCAPED_UNICODE);
+        $cleCategorie = caisseproCleEvenementNotification(
+            'categorie',
+            $action,
+            $idCategorie ?: (int) ($avantCategorie['id_categorie'] ?? 0),
+            $empreinte
+        );
+        $reussite = caisseproNotifierEvenementCategorie(
+            $apresCategorie ? $idCategorie : 0,
+            $libelle,
+            $nomAuteur . ' ' . $verbe . ' la catégorie « ' . $libelle . ' »'
+                . ($apresCategorie ? ' (' . $apresCategorie['type_flux'] . ').' : '.'),
+            $role,
+            $idUtilisateur,
+            $cleCategorie
+        );
+        $reussite = caisseproNotifierAdministrateursEvenement(
+            $role,
+            $idUtilisateur,
+            $nomAuteur . ' ' . $verbe . ' la catégorie « ' . $libelle . ' ».',
+            substr('admin:' . $cleCategorie, 0, 120),
+            $apresCategorie ? ['id_categorie' => $idCategorie] : []
+        ) && $reussite;
+        return $reussite;
+    }
+
+    return true;
+}
+
+function notifierActionCaisseproReussie($role, $idUtilisateur, $action, array $contexte = []) {
+    if ($action === 'creer_operation') {
+        return !empty($contexte['id_operation'])
+            ? notifierOperationSoumise((int) $contexte['id_operation'], $role, $idUtilisateur)
+            : true;
+    }
+    if ($action === 'creer_transfert_caisse') {
+        return !empty($contexte['id_transfert'])
+            ? notifierTransfertSoumis(
+                (int) $contexte['id_transfert'],
+                $role,
+                $idUtilisateur
+            )
+            : true;
+    }
+    if (in_array($action, ['valider_operation', 'rejeter_operation'], true)) {
+        $notificationsReussies = notifierResultatOperation(
+            (int) ($contexte['id_operation'] ?? 0),
+            $action === 'valider_operation' ? 'valider' : 'rejeter',
+            $role,
+            $idUtilisateur
+        );
+        if ($action === 'valider_operation') {
+            $notificationsReussies = notifierSoldesDevenusNegatifsApresValidation(
+                (int) ($contexte['id_operation'] ?? 0),
+                $role,
+                $idUtilisateur
+            ) && $notificationsReussies;
+        }
+        return $notificationsReussies;
+    }
+    if (in_array($action, ['modifier_profil', 'modifier_mot_de_passe'], true)) {
+        $avant = $contexte['utilisateur_avant'] ?? null;
+        $apres = caisseproCapturerUtilisateurNotification($role, $idUtilisateur);
+        $empreinteUtilisateur = static function ($utilisateur) {
+            return $utilisateur
+                ? implode('|', [
+                    $utilisateur['nom'],
+                    $utilisateur['prenom'],
+                    $utilisateur['email'],
+                    $utilisateur['password_signature']
+                ])
+                : '';
+        };
+        $empreinteAvant = $empreinteUtilisateur($avant);
+        $empreinteApres = $empreinteUtilisateur($apres);
+        if ($avant && $empreinteAvant === $empreinteApres) {
+            return true;
+        }
+        return caisseproNotifierUtilisateurCible(
+            $role,
+            $idUtilisateur,
+            'Activité de votre compte',
+            $action === 'modifier_mot_de_passe'
+                ? 'Le mot de passe de votre compte vient d’être modifié.'
+                : 'Les informations de votre compte viennent d’être modifiées.',
+            $role,
+            $idUtilisateur,
+            caisseproCleEvenementNotification(
+                'compte',
+                $action,
+                $idUtilisateur,
+                $empreinteAvant . '>' . $empreinteApres
+            ),
+            ['role_utilisateur_cible' => $role, 'id_utilisateur_cible' => (int) $idUtilisateur]
+        );
+    }
+    return caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, $contexte);
+}
+
+function obtenirPreferencesAdministrateur($idAdmin) {
+    $preferences = [
+        'format_date' => obtenirFormatDateUtilisateur('administrateur', $idAdmin)
+    ];
+    $preferences['notifications'] = obtenirPreferencesNotifications('administrateur', $idAdmin);
+    $preferences['notif_attente'] = $preferences['notifications']['operation_soumise'];
+    $preferences['notif_negatif'] = $preferences['notifications']['solde_negatif'];
+    return $preferences;
+}
+
+function modifierPreferencesAdministrateur($idAdmin, $formatDate, $notifAttente, $notifNegatif, array $notifications = []) {
+    $notifications = array_merge(obtenirPreferencesNotifications('administrateur', $idAdmin), $notifications);
+    $notifications['operation_soumise'] = $notifAttente ? 1 : 0;
+    $notifications['solde_negatif'] = $notifNegatif ? 1 : 0;
+    return modifierPreferencesUtilisateur('administrateur', $idAdmin, $formatDate, $notifications);
 }
 
 // Compte les opérations validées pour une catégorie.

@@ -2,6 +2,7 @@
 $preferences = obtenirPreferencesAdministrateur((int) $_SESSION['id']);
 $nombreAttente = obtenirNombreOperationsEnAttente();
 $changementObligatoire = !empty($_SESSION['must_change_password']);
+$preferencesGeneralesDisponibles = caisseproTableDisponible('caissepro_preference_generale');
 ?>
 <div class="entete">
         <div>
@@ -27,16 +28,16 @@ $changementObligatoire = !empty($_SESSION['must_change_password']);
               <div class="param-ligne">
                 <div class="champ-param">
                   <label for="prenom">Prénom</label>
-                  <input type="text" id="prenom" name="prenom" value="<?= htmlspecialchars($_SESSION['prenom']) ?>"/>
+                  <input type="text" id="prenom" name="prenom" value="<?= htmlspecialchars($_SESSION['prenom']) ?>" required/>
                 </div>
                 <div class="champ-param">
                   <label for="nom">Nom</label>
-                  <input type="text" id="nom" name="nom" value="<?= htmlspecialchars($_SESSION['nom']) ?>"/>
+                  <input type="text" id="nom" name="nom" value="<?= htmlspecialchars($_SESSION['nom']) ?>" required/>
                 </div>
               </div>
               <div class="champ-param">
                 <label for="email">Email</label>
-                <input type="email" id="email" name="email" value="<?= htmlspecialchars($_SESSION['email']) ?>"/>
+                <input type="email" id="email" name="email" value="<?= htmlspecialchars($_SESSION['email']) ?>" required/>
               </div>
               <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
             </form>
@@ -86,41 +87,18 @@ $changementObligatoire = !empty($_SESSION['must_change_password']);
               <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfToken()) ?>">
               <input type="hidden" name="action" value="modifier_preferences">
               <div class="champ-param">
-                <label for="devise">Devise</label>
-                <select id="devise" name="devise">
-                  <option value="XOF" selected>FCFA (XOF)</option>
-                </select>
-              </div>
-              <div class="champ-param">
                 <label for="format-date">Format de date</label>
-                <select id="format-date" name="format_date">
+                <select id="format-date" name="format_date" <?= $preferencesGeneralesDisponibles ? '' : 'disabled' ?>>
                   <option value="court" <?= $preferences['format_date'] === 'court' ? 'selected' : '' ?>>Court</option>
                   <option value="jj/mm/aaaa" <?= $preferences['format_date'] === 'jj/mm/aaaa' ? 'selected' : '' ?>>JJ/MM/AAAA</option>
                   <option value="iso" <?= $preferences['format_date'] === 'iso' ? 'selected' : '' ?>>AAAA-MM-JJ</option>
                 </select>
               </div>
-              <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
+              <?php if (!$preferencesGeneralesDisponibles): ?><p class="modal-alerte">Le format de date n’est pas encore persistant. Appliquez <strong>migration_preferences_generales.sql</strong>, puis rechargez cette page.</p><?php endif; ?>
+              <button type="submit" class="btn-enregistrer" <?= $preferencesGeneralesDisponibles ? '' : 'disabled' ?>><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
             </form>
           </section>
-          <section class="carte-param" aria-labelledby="titre-notif">
-            <h3 class="param-titre" id="titre-notif"><i class="fa-solid fa-bell" aria-hidden="true"></i> Notifications</h3>
-            <form action="" method="post">
-              <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfToken()) ?>">
-              <input type="hidden" name="action" value="modifier_preferences">
-              <input type="hidden" name="notif_fields_present" value="1">
-              <label class="option-notif" for="notif-attente">
-                <input type="checkbox" id="notif-attente" name="notif_attente" <?= (int) $preferences['notif_attente'] === 1 ? 'checked' : '' ?> />
-                <span>Alerter pour chaque opération en attente</span>
-              </label>
-              <label class="option-notif" for="notif-negatif">
-                <input type="checkbox" id="notif-negatif" name="notif_negatif" <?= (int) $preferences['notif_negatif'] === 1 ? 'checked' : '' ?> />
-                <span>Alerter si le solde d’une caisse est négatif</span>
-              </label>
-              <input type="hidden" name="devise" value="<?= htmlspecialchars($preferences['devise']) ?>">
-              <input type="hidden" name="format_date" value="<?= htmlspecialchars($preferences['format_date']) ?>">
-              <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
-            </form>
-          </section>
+          <?php rendreSectionPreferencesNotifications('administrateur', $preferences, obtenirCsrfToken()); ?>
           <?php endif; ?>
           <section class="carte-param" aria-labelledby="titre-session">
             <h3 class="param-titre" id="titre-session"><i class="fa-solid fa-right-from-bracket" aria-hidden="true"></i> Session</h3>

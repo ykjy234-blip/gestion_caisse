@@ -20,10 +20,12 @@ $action = $_POST['action'] ?? '';
 $ajaxTransfert = ($_GET['page'] ?? '') === 'transfert'
     && $action === 'creer_transfert_caisse'
     && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+$ajaxNotification = in_array($action, ['charger_notifications', 'marquer_notification_lue', 'marquer_toutes_notifications_lues'], true)
+    && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
 
 if (!isset($_POST['csrf_token']) || !verifierCsrfToken($_POST['csrf_token'])) {
     $_SESSION['message_erreur'] = 'La session du formulaire a expiré. Veuillez réessayer.';
-    if ($ajaxTransfert) {
+    if ($ajaxTransfert || $ajaxNotification) {
         unset($_SESSION['message_erreur']);
         http_response_code(419);
         header('Content-Type: application/json; charset=utf-8');
@@ -34,9 +36,17 @@ if (!isset($_POST['csrf_token']) || !verifierCsrfToken($_POST['csrf_token'])) {
     exit;
 }
 
+repondreApiNotificationsAjax('administrateur', (int) $_SESSION['id']);
+
 // Détermine les informations nécessaires à son éventuel affichage modal.
 $messageSucces = '';
 $modalErreur = '';
+$idOperationCree = 0;
+$idTransfertCree = 0;
+$cleRequeteSuivante = null;
+$idCaisseCree = 0;
+$idCategorieCree = 0;
+$idUtilisateurCree = 0;
 unset($_SESSION['open_modal']);
 unset($_SESSION['message_succes'], $_SESSION['message_erreur']);
 // Associe chaque action affectant un élément à la modale qui doit rester ouverte en cas d'erreur.
@@ -62,12 +72,23 @@ if (isset($_POST['id_caisse']) && in_array($action, ['modifier_caisse', 'supprim
     $modalErreur = 'modal-operation';
 }
 
+// Capture les affiliations et valeurs antérieures nécessaires sans toucher à l’action métier.
+$contexteNotificationAvant = [];
+try {
+    $contexteNotificationAvant = caisseproCapturerContexteActionNotification($action, $_POST);
+} catch (Throwable $erreurNotification) {
+    error_log(
+        '[CaissePro] Contexte de notification indisponible (administrateur) : '
+        . get_class($erreurNotification) . ' - ' . $erreurNotification->getMessage()
+    );
+}
+
 // Exécute les actions métier dans une transaction logique de formulaire administrateur.
 try {
     // Oriente chaque commande vers la fonction métier appropriée.
     switch ($action) {
         case 'creer_caisse':
-            creerCaisse(
+            $idCaisseCree = creerCaisse(
                 $_POST['nom'] ?? '',
                 (int) $_SESSION['id'],
                 $_POST['id_caissier'] ?? null,
@@ -129,7 +150,7 @@ try {
             break;
 
         case 'creer_categorie':
-            creerCategorie($_POST['libelle'] ?? '', $_POST['type_flux'] ?? '');
+            $idCategorieCree = creerCategorie($_POST['libelle'] ?? '', $_POST['type_flux'] ?? '');
             $messageSucces = 'Catégorie créée avec succès.';
             break;
 
@@ -154,7 +175,7 @@ try {
             break;
 
         case 'creer_utilisateur':
-            creerUtilisateur(
+            $idUtilisateurCree = creerUtilisateur(
                 $_POST['role'] ?? '',
                 $_POST['nom'] ?? '',
                 $_POST['prenom'] ?? '',
@@ -194,7 +215,7 @@ try {
             break;
 
         case 'creer_operation':
-            creerOperation(
+            $idOperationCree = creerOperation(
                 $_POST['motif'] ?? '',
                 $_POST['montant'] ?? 0,
                 $_POST['id_caisse'] ?? 0,
@@ -206,10 +227,12 @@ try {
             break;
 
         case 'creer_transfert_caisse':
-            creerTransfertCaisse(
+            $cleRequeteSuivante = bin2hex(random_bytes(32));
+            $idTransfertCree = creerTransfertCaisse(
                 $_POST['id_caisse_source'] ?? 0,
                 $_POST['id_caisse_destination'] ?? 0,
-                $_POST['montant'] ?? 0
+                $_POST['montant'] ?? 0,
+                $_POST['cle_requete'] ?? ''
             );
             $messageSucces = 'Demande de transfert enregistrée. Elle sera appliquée après validation.';
             unset($_SESSION['admin_transfert_form']);
@@ -250,29 +273,70 @@ try {
 
         case 'modifier_preferences':
             $preferencesActuelles = obtenirPreferencesAdministrateur((int) $_SESSION['id']);
-            $notifAttente = isset($_POST['notif_fields_present'])
-                ? isset($_POST['notif_attente'])
-                : (int) $preferencesActuelles['notif_attente'] === 1;
-            $notifNegatif = isset($_POST['notif_fields_present'])
-                ? isset($_POST['notif_negatif'])
-                : (int) $preferencesActuelles['notif_negatif'] === 1;
+            $notificationsPostees = $_POST['notifications'] ?? [];
+            if (!is_array($notificationsPostees)) {
+                throw new InvalidArgumentException('Les préférences de notification sont invalides.');
+            }
+            if (isset($_POST['notif_fields_present'])) {
+                $notificationsEnregistrees = [];
+                foreach (caisseproTypesPreferencesNotification('administrateur') as $type => $valeurParDefaut) {
+                    $notificationsEnregistrees[$type] = isset($notificationsPostees[$type]) ? 1 : 0;
+                }
+            } else {
+                $notificationsEnregistrees = $preferencesActuelles['notifications'];
+            }
+            $notifAttente = (int) $notificationsEnregistrees['operation_soumise'] === 1;
+            $notifNegatif = (int) $notificationsEnregistrees['solde_negatif'] === 1;
             modifierPreferencesAdministrateur(
                 (int) $_SESSION['id'],
-                $_POST['devise'] ?? 'XOF',
                 $_POST['format_date'] ?? $preferencesActuelles['format_date'],
                 $notifAttente,
-                $notifNegatif
+                $notifNegatif,
+                $notificationsEnregistrees
             );
-            $messageSucces = 'Préférences appliquées pour la session en cours.';
+            $messageSucces = 'Préférences enregistrées.';
             break;
 
         default:
             throw new InvalidArgumentException('Action non reconnue.');
     }
 
+    try {
+        $notificationsEnregistrees = notifierActionCaisseproReussie(
+            'administrateur',
+            (int) $_SESSION['id'],
+            $action,
+            array_merge($contexteNotificationAvant, [
+                'id_operation' => $action === 'creer_operation'
+                    ? $idOperationCree
+                    : (int) ($_POST['id_operation'] ?? 0),
+                'id_utilisateur_cible' => $action === 'creer_utilisateur'
+                    ? $idUtilisateurCree
+                    : (int) ($_POST['id'] ?? $_POST['id_utilisateur'] ?? $_POST['id_caissier'] ?? 0),
+                'role_cible' => $action === 'mettre_a_jour_affiliations_caissier'
+                    ? 'caissier'
+                    : ($_POST['role'] ?? ''),
+                'id_caisse' => (int) ($_POST['id_caisse'] ?? 0),
+                'id_caisse_cree' => $idCaisseCree,
+                'id_categorie' => (int) ($_POST['id_categorie'] ?? 0),
+                'id_categorie_creee' => $idCategorieCree,
+                'id_transfert' => $idTransfertCree
+            ])
+        );
+    } catch (Throwable $erreurNotification) {
+        error_log(
+            '[CaissePro] Notifications non enregistrées (administrateur) : '
+            . get_class($erreurNotification) . ' - ' . $erreurNotification->getMessage()
+        );
+        $notificationsEnregistrees = false;
+    }
+    if (!$notificationsEnregistrees) {
+        $messageSucces .= ' Attention : une notification n’a pas pu être enregistrée.';
+    }
     $_SESSION['message_succes'] = $messageSucces;
 } catch (Throwable $erreur) {
     $erreurTechnique = $erreur instanceof PDOException
+        || $erreur instanceof SchemaTransfertIncompatibleException
         || !($erreur instanceof InvalidArgumentException
             || $erreur instanceof RuntimeException
             || $erreur instanceof DomainException);
@@ -316,7 +380,11 @@ if ($ajaxTransfert) {
     unset($_SESSION['message_succes'], $_SESSION['message_erreur']);
     http_response_code($succes ? 200 : ($ajaxHttpStatus ?? 422));
     header('Content-Type: application/json; charset=utf-8');
-    echo json_encode(['success' => $succes, 'message' => $message], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    $reponse = ['success' => $succes, 'message' => $message];
+    if ($succes && $cleRequeteSuivante !== null) {
+        $reponse['cle_requete_suivante'] = $cleRequeteSuivante;
+    }
+    echo json_encode($reponse, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
     exit;
 }
 $destination = $destinationRetour;

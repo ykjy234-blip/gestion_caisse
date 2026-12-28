@@ -75,11 +75,11 @@ unset($_SESSION['admin_operation_form']);
       <?php else: ?>
         <?php foreach ($operations as $operation): ?>
           <?php
-          $date = $operation['date_heure'] ? date('d/m/Y H:i', strtotime($operation['date_heure'])) : '';
+          $date = formaterDateCaissepro($operation['date_heure'], $formatDateAdministrateur, true);
           $estEntree = ($operation['type_flux'] ?? '') === 'entree';
           $statut = $operation['statut_de_validation'];
           $dateValidation = !empty($operation['date_validation'])
-              ? date('d/m/y H:i', strtotime($operation['date_validation']))
+              ? formaterDateCaissepro($operation['date_validation'], $formatDateAdministrateur, true)
               : '';
           $validateur = formaterValidateurOperation($operation['validateur'] ?? '');
           $detailsValidation = trim($dateValidation . ($validateur !== '' ? ' · ' . $validateur : ''));

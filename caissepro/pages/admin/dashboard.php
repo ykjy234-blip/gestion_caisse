@@ -39,9 +39,12 @@ $totalOperationsCategorie = array_sum(array_map(fn($categorie) => (int) $categor
 <div class="entete">
   <div class="titre-tb">
     <h2><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Tableau de bord</h2>
-    <p class="pp"><?= date('d/m/Y') ?></p>
+    <p class="pp"><?= htmlspecialchars(formaterDateCaissepro(date('Y-m-d'), $formatDateAdministrateur)) ?></p>
   </div>
-  <?php if ($peutCreerOperation): ?><a href="index.php?page=operation" class="lien-dashboard-op"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Nouvelle opération</a><?php endif; ?>
+  <div class="dashboard-actions">
+    <?php if ($peutCreerOperation): ?><a href="index.php?page=operation" class="lien-dashboard-op"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Nouvelle opération</a><?php endif; ?>
+    <?php rendreCentreNotifications('administrateur', obtenirCsrfToken()); ?>
+  </div>
 </div>
 <section class="solde">
   <div class="transaction"><div class="info-carte"><p class="info-label"><i class="fa-solid fa-arrow-down" aria-hidden="true"></i> Entrées</p><p class="info-valeur valeur-entree"><?= number_format((float) $totalEntrees, 0, ',', '&nbsp;') ?> FCFA</p><p class="info-sous">Opérations validées</p></div></div>
@@ -129,7 +132,7 @@ $totalOperationsCategorie = array_sum(array_map(fn($categorie) => (int) $categor
         <?php foreach ($operationsRecentes as $operation): ?>
           <?php $estEntree = ($operation['type_flux'] ?? '') === 'entree'; ?>
           <tr>
-            <td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?></td><td class="op"><?= htmlspecialchars($operation['motif']) ?></td><td class="op"><?= htmlspecialchars($operation['categorie'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['date_heure'] ? date('d/m/Y H:i', strtotime($operation['date_heure'])) : '') ?></td>
+            <td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?></td><td class="op"><?= htmlspecialchars($operation['motif']) ?></td><td class="op"><?= htmlspecialchars($operation['categorie'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td class="op"><?= htmlspecialchars(formaterDateCaissepro($operation['date_heure'], $formatDateAdministrateur, true)) ?></td>
             <td class="op <?= $estEntree ? 'montant-entree' : 'montant-sortie' ?>"><?= $estEntree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td>
             <td class="op"><span class="badge <?= $operation['statut_de_validation'] === 'valider' ? 'badge-validee' : ($operation['statut_de_validation'] === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $operation['statut_de_validation'] === 'valider' ? 'Validée' : ($operation['statut_de_validation'] === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td>
             <td class="op"><?php if ($operation['statut_de_validation'] === 'en attente'): ?><form method="post" action="" class="cellule-actions cellule-actions-icones"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfToken()) ?>"><input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>"><button type="submit" name="action" value="valider_operation" class="btn-enregistrer"><i class="fa-solid fa-check"></i></button><button type="submit" name="action" value="rejeter_operation" class="btn-rejeter"><i class="fa-solid fa-xmark"></i></button></form><?php endif; ?></td>

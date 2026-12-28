@@ -22,11 +22,13 @@ $action = $_POST['action'] ?? '';
 $ajaxTransfert = ($_GET['page'] ?? '') === 'transfert'
     && $action === 'creer_transfert_caisse'
     && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+$ajaxNotification = in_array($action, ['charger_notifications', 'marquer_notification_lue', 'marquer_toutes_notifications_lues'], true)
+    && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
 
 // Vérifie le jeton CSRF avant toute modification liée à la session du caissier.
 if (!isset($_POST['csrf_token']) || !verifierCsrfTokenCaissier($_POST['csrf_token'])) {
     $_SESSION['message_erreur'] = 'La session du formulaire a expiré. Veuillez réessayer.';
-    if ($ajaxTransfert) {
+    if ($ajaxTransfert || $ajaxNotification) {
         unset($_SESSION['message_erreur']);
         http_response_code(419);
         header('Content-Type: application/json; charset=utf-8');
@@ -37,15 +39,27 @@ if (!isset($_POST['csrf_token']) || !verifierCsrfTokenCaissier($_POST['csrf_toke
     exit;
 }
 
+repondreApiNotificationsAjax('caissier', (int) $_SESSION['id']);
+
 // Identifie l'action métier demandée par le formulaire soumis.
 
 // Centralise les traitements et transforme toute erreur métier ou système en message affichable.
+$idOperationCree = 0;
+$contexteNotificationAvant = [];
+try {
+    $contexteNotificationAvant = caisseproCapturerContexteActionNotification($action, $_POST);
+} catch (Throwable $erreurNotification) {
+    error_log(
+        '[CaissePro] Contexte de notification indisponible (caissier) : '
+        . get_class($erreurNotification) . ' - ' . $erreurNotification->getMessage()
+    );
+}
 try {
     // Oriente chaque action vers la fonction métier correspondante.
     switch ($action) {
         case 'creer_operation':
             // Enregistre une nouvelle opération à partir des données de caisse, catégorie et montant.
-            creerOperation(
+            $idOperationCree = creerOperation(
                 $_POST['motif'] ?? '',
                 $_POST['montant'] ?? 0,
                 $_POST['id_caisse'] ?? 0,
@@ -82,27 +96,53 @@ try {
         case 'modifier_preferences':
             // Charge les préférences existantes afin de préserver les valeurs non présentes dans certains formulaires.
             $preferencesActuelles = obtenirPreferencesCaissier((int) $_SESSION['id']);
-            $notifValidee = isset($_POST['notif_fields_present'])
-                ? isset($_POST['notif_validee'])
-                : (int) $preferencesActuelles['notif_validee'] === 1;
-            $notifRejete = isset($_POST['notif_fields_present'])
-                ? isset($_POST['notif_rejete'])
-                : (int) $preferencesActuelles['notif_rejete'] === 1;
-            $notifNegatif = isset($_POST['notif_fields_present'])
-                ? isset($_POST['notif_negatif'])
-                : (int) $preferencesActuelles['notif_negatif'] === 1;
+            $notificationsPostees = $_POST['notifications'] ?? [];
+            if (!is_array($notificationsPostees)) {
+                throw new InvalidArgumentException('Les préférences de notification sont invalides.');
+            }
+            if (isset($_POST['notif_fields_present'])) {
+                $notificationsEnregistrees = [];
+                foreach (caisseproTypesPreferencesNotification('caissier') as $type => $valeurParDefaut) {
+                    $notificationsEnregistrees[$type] = isset($notificationsPostees[$type]) ? 1 : 0;
+                }
+            } else {
+                $notificationsEnregistrees = $preferencesActuelles['notifications'];
+            }
+            $notifValidee = (int) $notificationsEnregistrees['operation_validee'] === 1;
+            $notifRejete = (int) $notificationsEnregistrees['operation_rejetee'] === 1;
             modifierPreferencesCaissier(
                 (int) $_SESSION['id'],
                 $_POST['format_date'] ?? $preferencesActuelles['format_date'],
                 $notifValidee,
                 $notifRejete,
-                $notifNegatif
+                $notificationsEnregistrees
             );
-            $_SESSION['message_succes'] = 'Préférences appliquées pour la session en cours.';
+            $_SESSION['message_succes'] = 'Préférences enregistrées.';
             break;
         default:
             // Refuse explicitement toute commande autre que celles prises en charge ci-dessus.
             throw new InvalidArgumentException('Action non reconnue.');
+    }
+    try {
+        $notificationsEnregistrees = notifierActionCaisseproReussie(
+            'caissier',
+            (int) $_SESSION['id'],
+            $action,
+            array_merge($contexteNotificationAvant, [
+                'id_operation' => $action === 'creer_operation'
+                    ? $idOperationCree
+                    : (int) ($_POST['id_operation'] ?? 0)
+            ])
+        );
+    } catch (Throwable $erreurNotification) {
+        error_log(
+            '[CaissePro] Notifications non enregistrées (caissier) : '
+            . get_class($erreurNotification) . ' - ' . $erreurNotification->getMessage()
+        );
+        $notificationsEnregistrees = false;
+    }
+    if (!$notificationsEnregistrees && isset($_SESSION['message_succes'])) {
+        $_SESSION['message_succes'] .= ' Attention : une notification n’a pas pu être enregistrée.';
     }
 } catch (Throwable $erreur) {
     // Keep business validation messages visible without exposing database or runtime errors.

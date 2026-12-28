@@ -1,7 +1,5 @@
 -- Migration CaissePro : états normalisés et relation plusieurs-à-plusieurs
 
-DROP TABLE IF EXISTS caisse_administrateur;
-
 UPDATE caisse SET etat = 'Supprimée'
 WHERE LOWER(TRIM(etat)) IN ('supprimee', 'supprimée', 'supprimé', 'inactive', 'inactif');
 
@@ -112,10 +110,12 @@ CREATE TABLE IF NOT EXISTS transfert_caisse (
     id_operation_entree INT(11) NOT NULL,
     id_operation_depense INT(11) DEFAULT NULL,
     montant INT(11) NOT NULL,
+    cle_requete CHAR(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL,
     PRIMARY KEY (id_transfert),
     UNIQUE KEY unique_transfert_sortie (id_operation_sortie),
     UNIQUE KEY unique_transfert_entree (id_operation_entree),
     UNIQUE KEY unique_transfert_depense (id_operation_depense),
+    UNIQUE KEY unique_transfert_cle_requete (cle_requete),
     CONSTRAINT fk_transfert_operation_sortie FOREIGN KEY (id_operation_sortie)
         REFERENCES operation(id_operation) ON DELETE CASCADE,
     CONSTRAINT fk_transfert_operation_entree FOREIGN KEY (id_operation_entree)
@@ -123,6 +123,85 @@ CREATE TABLE IF NOT EXISTS transfert_caisse (
     CONSTRAINT fk_transfert_operation_depense FOREIGN KEY (id_operation_depense)
         REFERENCES operation(id_operation) ON DELETE CASCADE
 ) ENGINE=InnoDB;
+
+SET @caissepro_transfer_request_exists = (
+    SELECT COUNT(*)
+    FROM information_schema.columns
+    WHERE table_schema = DATABASE()
+      AND table_name = 'transfert_caisse'
+      AND column_name = 'cle_requete'
+);
+SET @caissepro_transfer_request_sql = IF(
+    @caissepro_transfer_request_exists = 0,
+    'ALTER TABLE transfert_caisse ADD COLUMN cle_requete CHAR(64) CHARACTER SET ascii COLLATE ascii_bin DEFAULT NULL',
+    'DO 0'
+);
+PREPARE caissepro_add_transfer_request FROM @caissepro_transfer_request_sql;
+EXECUTE caissepro_add_transfer_request;
+DEALLOCATE PREPARE caissepro_add_transfer_request;
+
+SET @caissepro_transfer_request_index_exists = (
+    SELECT COUNT(*)
+    FROM (
+        SELECT index_name
+        FROM information_schema.statistics
+        WHERE table_schema = DATABASE()
+          AND table_name = 'transfert_caisse'
+          AND non_unique = 0
+        GROUP BY index_name
+        HAVING COUNT(*) = 1 AND MAX(column_name) = 'cle_requete'
+    ) AS caissepro_transfer_request_indexes
+);
+SET @caissepro_transfer_request_index_sql = IF(
+    @caissepro_transfer_request_index_exists = 0,
+    'ALTER TABLE transfert_caisse ADD UNIQUE KEY unique_transfert_cle_requete (cle_requete)',
+    'DO 0'
+);
+PREPARE caissepro_add_transfer_request_index FROM @caissepro_transfer_request_index_sql;
+EXECUTE caissepro_add_transfer_request_index;
+DEALLOCATE PREPARE caissepro_add_transfer_request_index;
+
+SET @caissepro_transfer_source_index_exists = (
+    SELECT COUNT(*)
+    FROM (
+        SELECT index_name
+        FROM information_schema.statistics
+        WHERE table_schema = DATABASE()
+          AND table_name = 'transfert_caisse'
+          AND non_unique = 0
+        GROUP BY index_name
+        HAVING COUNT(*) = 1 AND MAX(column_name) = 'id_operation_sortie'
+    ) AS caissepro_transfer_source_indexes
+);
+SET @caissepro_transfer_source_index_sql = IF(
+    @caissepro_transfer_source_index_exists = 0,
+    'ALTER TABLE transfert_caisse ADD UNIQUE KEY unique_transfert_sortie (id_operation_sortie)',
+    'DO 0'
+);
+PREPARE caissepro_add_transfer_source_index FROM @caissepro_transfer_source_index_sql;
+EXECUTE caissepro_add_transfer_source_index;
+DEALLOCATE PREPARE caissepro_add_transfer_source_index;
+
+SET @caissepro_transfer_destination_index_exists = (
+    SELECT COUNT(*)
+    FROM (
+        SELECT index_name
+        FROM information_schema.statistics
+        WHERE table_schema = DATABASE()
+          AND table_name = 'transfert_caisse'
+          AND non_unique = 0
+        GROUP BY index_name
+        HAVING COUNT(*) = 1 AND MAX(column_name) = 'id_operation_entree'
+    ) AS caissepro_transfer_destination_indexes
+);
+SET @caissepro_transfer_destination_index_sql = IF(
+    @caissepro_transfer_destination_index_exists = 0,
+    'ALTER TABLE transfert_caisse ADD UNIQUE KEY unique_transfert_entree (id_operation_entree)',
+    'DO 0'
+);
+PREPARE caissepro_add_transfer_destination_index FROM @caissepro_transfer_destination_index_sql;
+EXECUTE caissepro_add_transfer_destination_index;
+DEALLOCATE PREPARE caissepro_add_transfer_destination_index;
 
 SET @caissepro_transfer_expense_exists = (
     SELECT COUNT(*)

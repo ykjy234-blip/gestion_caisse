@@ -658,46 +658,22 @@ function obtenirFluxSeptJoursResponsable($idResponsable) {
 }
 
 function obtenirPreferencesResponsable($idResponsable) {
-    $cleSession = 'preferences_responsable_' . (int) $idResponsable;
-    $valeursParDefaut = [
-        'devise' => 'XOF',
-        'format_date' => 'court',
-        'notif_attente' => 1,
-        'notif_negatif' => 1
+    $preferences = [
+        'format_date' => obtenirFormatDateUtilisateur('responsable', $idResponsable)
     ];
-    $preferences = $_SESSION[$cleSession] ?? [];
-    return is_array($preferences) ? array_merge($valeursParDefaut, $preferences) : $valeursParDefaut;
+    $preferences['notifications'] = obtenirPreferencesNotifications('responsable', $idResponsable);
+    $preferences['notif_attente'] = $preferences['notifications']['operation_soumise'];
+    $preferences['notif_negatif'] = $preferences['notifications']['solde_negatif'];
+    return $preferences;
 }
 
-function modifierPreferencesResponsable($idResponsable, $devise, $formatDate, $notifAttente, $notifNegatif) {
-    $cleSession = 'preferences_responsable_' . (int) $idResponsable;
-    $_SESSION[$cleSession] = [
-        'devise' => 'XOF',
-        'format_date' => in_array($formatDate, ['court', 'jj/mm/aaaa', 'iso'], true) ? $formatDate : 'court',
-        'notif_attente' => $notifAttente ? 1 : 0,
-        'notif_negatif' => $notifNegatif ? 1 : 0
-    ];
-    return true;
+function modifierPreferencesResponsable($idResponsable, $formatDate, $notifAttente, $notifNegatif, array $notifications = []) {
+    $notifications = array_merge(obtenirPreferencesNotifications('responsable', $idResponsable), $notifications);
+    $notifications['operation_soumise'] = $notifAttente ? 1 : 0;
+    $notifications['solde_negatif'] = $notifNegatif ? 1 : 0;
+    return modifierPreferencesUtilisateur('responsable', $idResponsable, $formatDate, $notifications);
 }
 
 function formaterDateResponsable($valeur, $formatDate = 'court', $avecHeure = false) {
-    if ($valeur === null || $valeur === '') {
-        return '-';
-    }
-
-    $horodatage = strtotime((string) $valeur);
-    if ($horodatage === false) {
-        throw new UnexpectedValueException('Date invalide pour l’affichage.');
-    }
-
-    $formats = [
-        'court' => 'd/m/y',
-        'jj/mm/aaaa' => 'd/m/Y',
-        'iso' => 'Y-m-d',
-    ];
-    $format = $formats[$formatDate] ?? $formats['court'];
-    if ($avecHeure) {
-        $format .= ' H:i';
-    }
-    return date($format, $horodatage);
+    return formaterDateCaissepro($valeur, $formatDate, $avecHeure);
 }

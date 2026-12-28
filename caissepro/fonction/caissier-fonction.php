@@ -446,26 +446,19 @@ function obtenirFluxSeptJoursCaissier($idCaissier) {
 }
 
 function obtenirPreferencesCaissier($idCaissier) {
-    $cleSession = 'preferences_caissier_' . (int) $idCaissier;
-    $valeursParDefaut = [
-        'devise' => 'XOF',
-        'format_date' => 'court',
-        'notif_validee' => 1,
-        'notif_rejete' => 1,
-        'notif_negatif' => 1
+    $preferences = [
+        'format_date' => obtenirFormatDateUtilisateur('caissier', $idCaissier)
     ];
-    $preferences = $_SESSION[$cleSession] ?? [];
-    return is_array($preferences) ? array_merge($valeursParDefaut, $preferences) : $valeursParDefaut;
+    $preferences['notifications'] = obtenirPreferencesNotifications('caissier', $idCaissier);
+    $preferences['notif_validee'] = $preferences['notifications']['operation_validee'];
+    $preferences['notif_rejete'] = $preferences['notifications']['operation_rejetee'];
+    $preferences['notif_negatif'] = $preferences['notifications']['solde_negatif'];
+    return $preferences;
 }
 
-function modifierPreferencesCaissier($idCaissier, $formatDate, $notifValidee, $notifRejete, $notifNegatif) {
-    $cleSession = 'preferences_caissier_' . (int) $idCaissier;
-    $_SESSION[$cleSession] = [
-        'devise' => 'XOF',
-        'format_date' => in_array($formatDate, ['court', 'iso'], true) ? $formatDate : 'court',
-        'notif_validee' => $notifValidee ? 1 : 0,
-        'notif_rejete' => $notifRejete ? 1 : 0,
-        'notif_negatif' => $notifNegatif ? 1 : 0
-    ];
-    return true;
+function modifierPreferencesCaissier($idCaissier, $formatDate, $notifValidee, $notifRejete, array $notifications = []) {
+    $notifications = array_merge(obtenirPreferencesNotifications('caissier', $idCaissier), $notifications);
+    $notifications['operation_validee'] = $notifValidee ? 1 : 0;
+    $notifications['operation_rejetee'] = $notifRejete ? 1 : 0;
+    return modifierPreferencesUtilisateur('caissier', $idCaissier, $formatDate, $notifications);
 }

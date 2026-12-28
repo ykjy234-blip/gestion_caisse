@@ -43,6 +43,7 @@ if (($_GET['page'] ?? '') === 'transfert') {
 }
 
 verifierSchemaMinimum();
+$formatDateCaissier = obtenirFormatDateUtilisateur('caissier', (int) $_SESSION['id']);
 require(__DIR__ . '/../../fonction/traitement-caissier.php');
 
 if (empty($_SESSION['logout_csrf_token'])) {

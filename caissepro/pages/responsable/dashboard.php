@@ -56,7 +56,10 @@ $totalOperationsCategorie = array_sum(array_map(static fn($categorie) => (int) $
     <h2><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Tableau de bord</h2>
     <p class="pp"><?= htmlspecialchars(formaterDateResponsable(date('Y-m-d'), $preferencesResponsable['format_date'])) ?></p>
   </div>
-  <?php if ($peutCreerOperation): ?><a href="index.php?page=operation" class="lien-dashboard-op"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Nouvelle opération</a><?php endif; ?>
+  <div class="dashboard-actions">
+    <?php if ($peutCreerOperation): ?><a href="index.php?page=operation" class="lien-dashboard-op"><i class="fa-solid fa-circle-plus" aria-hidden="true"></i> Nouvelle opération</a><?php endif; ?>
+    <?php rendreCentreNotifications('responsable', obtenirCsrfTokenResponsable()); ?>
+  </div>
 </div>
 <?php if ((int) $preferencesResponsable['notif_negatif'] === 1 && $caissesSoldeNegatif): ?>
   <p class="modal-alerte" role="alert">Solde négatif détecté pour : <?= htmlspecialchars(implode(', ', $caissesSoldeNegatif)) ?>.</p>

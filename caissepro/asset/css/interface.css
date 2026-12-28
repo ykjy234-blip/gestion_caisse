@@ -136,6 +136,216 @@
   gap: 1rem;
 }
 
+.dashboard-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.notification-center {
+  position: relative;
+  z-index: 5;
+}
+
+.main-content .notification-center-toggle {
+  position: relative;
+  display: inline-flex;
+  width: 2.7rem;
+  height: 2.7rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  color: var(--couleur-principale);
+  background: var(--couleur-surface, #fff);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 0.75rem;
+  box-shadow: 0 5px 14px rgba(20, 43, 82, 0.08);
+  cursor: pointer;
+}
+
+.notification-center-toggle:hover {
+  color: #fff;
+  background: var(--couleur-principale);
+}
+
+.notification-center-toggle .fa-bell {
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.notification-center-count {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.4rem;
+  display: inline-flex;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.25rem;
+  color: #fff;
+  background: #d92d45;
+  border: 2px solid #fff;
+  border-radius: 999px;
+  font-size: 0.67rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.notification-center-panel {
+  position: absolute;
+  top: calc(100% + 0.65rem);
+  right: 0;
+  z-index: 30;
+  width: min(23rem, calc(100vw - 2rem));
+  overflow: hidden;
+  color: var(--couleur-texte, #243247);
+  background: var(--couleur-surface, #fff);
+  border: 1px solid var(--couleur-bordure);
+  border-radius: 0.9rem;
+  box-shadow: 0 18px 48px rgba(17, 38, 72, 0.2);
+}
+
+.notification-center-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-bottom: 1px solid var(--couleur-bordure);
+}
+
+.notification-center-header h3 {
+  margin: 0;
+  color: var(--couleur-titre);
+  font-size: 0.98rem;
+}
+
+.main-content .notification-mark-all,
+.main-content .notification-mark-read {
+  padding: 0.35rem 0.45rem;
+  color: var(--couleur-principale);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.main-content .notification-mark-all:hover,
+.main-content .notification-mark-read:hover {
+  color: var(--couleur-titre);
+  background: rgba(13, 117, 108, 0.08);
+}
+
+.notification-center-list {
+  max-height: min(26rem, 65vh);
+  overflow-y: auto;
+}
+
+.notification-center-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.3rem 0.65rem;
+  padding: 0.8rem 1rem;
+  border-bottom: 1px solid rgba(30, 55, 90, 0.08);
+}
+
+.notification-center-item:last-child {
+  border-bottom: 0;
+}
+
+.notification-center-item.is-unread {
+  background: #f0f7ff;
+  box-shadow: inset 3px 0 #147d78;
+}
+
+.notification-center-item.is-read {
+  color: var(--couleur-gris);
+}
+
+.notification-center-item h4 {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--couleur-titre);
+  font-size: 0.86rem;
+}
+
+.notification-center-item p {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.notification-center-item .notification-center-author {
+  color: var(--couleur-gris);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.option-notif-fixe {
+  margin: 0 0 0.75rem;
+  color: var(--couleur-gris);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.notification-center-item time {
+  align-self: center;
+  color: var(--couleur-gris);
+  font-size: 0.72rem;
+}
+
+.notification-center-item a {
+  color: var(--couleur-principale);
+  font-size: 0.76rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.notification-center-item a:hover {
+  text-decoration: underline;
+}
+
+.notification-center-empty,
+.notification-center-error {
+  margin: 0;
+  padding: 1rem;
+  color: var(--couleur-gris);
+  font-size: 0.84rem;
+}
+
+.notification-center-error {
+  color: #991b1b;
+  background: #fff1f2;
+  border-bottom: 1px solid #fda4af;
+}
+
+@media (max-width: 600px) {
+  .notification-center-panel {
+    width: min(23rem, calc(100vw - 1.25rem));
+  }
+
+  .notification-center-header {
+    align-items: flex-start;
+  }
+
+  .notification-center-item {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .notification-center-item time,
+  .notification-center-item a,
+  .notification-center-item > button,
+  .notification-center-item > span {
+    grid-column: 1;
+  }
+}
+
 .main-content {
   background-color: #eff5ff;
   background-image: url("/caissepro/asset/img/dashboard-main-bg.svg");

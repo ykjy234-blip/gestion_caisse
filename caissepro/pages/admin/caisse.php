@@ -34,13 +34,13 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
     ?>
       <article class="carte-caisse <?= !$caisseActif ? 'caisse-supprimee' : '' ?> <?= (int) $resume['operations_en_attente'] > 0 ? 'caisse-en-attente' : '' ?>">
         <a class="carte-caisse-lien" href="#detail-caisse-<?= $idCaisse ?>" aria-label="Voir les détails de <?= htmlspecialchars($caisse['nom']) ?>">
-          <?php if ((int) $resume['operations_en_attente'] > 0): ?><span class="notification-caisse"><i class="fa-solid fa-bell" aria-hidden="true"></i> <?= (int) $resume['operations_en_attente'] ?></span><?php endif; ?>
+          <?php if ((int) $resume['operations_en_attente'] > 0): ?><span class="notification-caisse" aria-label="<?= (int) $resume['operations_en_attente'] ?> opérations en attente"><?= (int) $resume['operations_en_attente'] ?></span><?php endif; ?>
           <h3 class="caisse-nom"><i class="fa-solid fa-wallet" aria-hidden="true"></i> <?= htmlspecialchars($caisse['nom']) ?></h3>
           <p class="caisse-code"><?= htmlspecialchars($caisse['reference']) ?></p>
           <span class="badge <?= $caisseActif ? 'badge-validee' : 'badge-caisse' ?>"><?= $caisseActif ? 'Active' : 'Inactive' ?></span>
           <p class="caisse-solde"><?= number_format((float) $solde, 0, ',', '&nbsp;') ?> FCFA</p>
           <p class="caisse-meta"><?= (int) $resume['nombre_operations'] ?> opération(s) · <?= (int) $resume['operations_en_attente'] ?> en attente</p>
-          <p class="caisse-meta"><?= $caisse['date_creation'] ? 'Créée le ' . date('d/m/Y', strtotime($caisse['date_creation'])) : '' ?><?= $caisse['administrateur'] ? ' par ' . htmlspecialchars($caisse['administrateur']) : '' ?></p>
+          <p class="caisse-meta"><?= $caisse['date_creation'] ? 'Créée le ' . htmlspecialchars(formaterDateCaissepro($caisse['date_creation'], $formatDateAdministrateur)) : '' ?><?= $caisse['administrateur'] ? ' par ' . htmlspecialchars($caisse['administrateur']) : '' ?></p>
         </a>
         <div class="actions-caisse">
           <?php if ($caisseActif): ?>
@@ -147,7 +147,7 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
       <input type="hidden" name="action" value="modifier_caisse">
       <input type="hidden" name="id_caisse" value="<?= $idCaisse ?>">
       <div class="modal-entete"><div><h3 class="modal-titre" id="titre-modifier-caisse-<?= $idCaisse ?>"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Modifier la caisse</h3><p class="modal-sous-titre"><?= htmlspecialchars($caisse['nom']) ?> · <?= htmlspecialchars($caisse['reference']) ?></p></div><a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a></div>
-      <div class="modal-stats"><div class="modal-stat"><span class="modal-stat-label">Solde</span><span class="modal-stat-valeur"><?= number_format((float) $solde, 0, ',', '&nbsp;') ?> FCFA</span></div><div class="modal-stat"><span class="modal-stat-label">Opérations</span><span class="modal-stat-valeur"><?= (int) $resume['nombre_operations'] ?></span></div><div class="modal-stat"><span class="modal-stat-label">Créée le</span><span class="modal-stat-valeur"><?= $caisse['date_creation'] ? date('d/m/Y', strtotime($caisse['date_creation'])) : '' ?></span></div></div>
+      <div class="modal-stats"><div class="modal-stat"><span class="modal-stat-label">Solde</span><span class="modal-stat-valeur"><?= number_format((float) $solde, 0, ',', '&nbsp;') ?> FCFA</span></div><div class="modal-stat"><span class="modal-stat-label">Opérations</span><span class="modal-stat-valeur"><?= (int) $resume['nombre_operations'] ?></span></div><div class="modal-stat"><span class="modal-stat-label">Créée le</span><span class="modal-stat-valeur"><?= htmlspecialchars(formaterDateCaissepro($caisse['date_creation'], $formatDateAdministrateur)) ?></span></div></div>
       <div class="champ-param"><label for="modif-nom-<?= $idCaisse ?>">Nom de la caisse</label><input type="text" id="modif-nom-<?= $idCaisse ?>" name="nom" value="<?= htmlspecialchars($caisse['nom']) ?>" required /></div>
       <div class="champ-param"><label for="modif-ref-<?= $idCaisse ?>">Référence</label><input type="text" id="modif-ref-<?= $idCaisse ?>" value="<?= htmlspecialchars($caisse['reference']) ?>" readonly /></div>
       <?php
@@ -260,7 +260,7 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
     <a class="modal-arriere" href="#fermer" aria-label="Fermer"></a>
     <div class="modal-carte modal-large modal-detail-caisse">
       <div class="modal-entete modal-profil"><div class="profil-resume"><span class="profil-avatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($caisse['nom'], 0, 2))) ?></span><div class="profil-infos"><h3 class="profil-nom" id="titre-detail-caisse-<?= $idCaisse ?>"><i class="fa-solid fa-cash-register" aria-hidden="true"></i> <?= htmlspecialchars($caisse['nom']) ?></h3><span class="profil-role"><?= htmlspecialchars($caisse['reference']) ?></span></div></div><div class="modal-profil-droite"><a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a><span class="badge <?= $caisseActif ? 'badge-validee' : 'badge-caisse' ?>"><?= $caisseActif ? 'Active' : 'Inactive' ?></span></div></div>
-      <dl class="detail-infos"><div class="detail-info"><dt>Créée le</dt><dd><?= $caisse['date_creation'] ? date('d/m/Y', strtotime($caisse['date_creation'])) : '' ?></dd></div><div class="detail-info"><dt>Créée par</dt><dd><?= htmlspecialchars($caisse['administrateur'] ?? '') ?></dd></div></dl>
+      <dl class="detail-infos"><div class="detail-info"><dt>Créée le</dt><dd><?= htmlspecialchars(formaterDateCaissepro($caisse['date_creation'], $formatDateAdministrateur)) ?></dd></div><div class="detail-info"><dt>Créée par</dt><dd><?= htmlspecialchars($caisse['administrateur'] ?? '') ?></dd></div></dl>
       <div class="modal-stats modal-stats-4">
         <div class="modal-stat"><span class="modal-stat-label">Solde</span><span class="modal-stat-valeur"><?= number_format((float) $solde, 0, ',', '&nbsp;') ?> FCFA</span></div>
         <div class="modal-stat"><span class="modal-stat-label">Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resume['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div>
@@ -276,7 +276,7 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
           $classeStatut = $statutOperation === 'valider' ? 'badge-validee' : ($statutOperation === 'rejeter' ? 'badge-rejete' : 'badge-attente');
           $libelleStatut = $statutOperation === 'valider' ? 'Validée' : ($statutOperation === 'rejeter' ? 'Rejetée' : 'En attente');
           ?>
-          <tr><td class="ref-op"><?= htmlspecialchars($operation['reference']) ?></td><td><?= htmlspecialchars($operation['motif']) ?></td><td><?= htmlspecialchars($operation['categorie'] ?? '') ?></td><td><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td><?= date('d/m/Y H:i', strtotime($operation['date_heure'])) ?></td><td class="col-montant <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td><span class="badge <?= $classeStatut ?>"><?= $libelleStatut ?></span></td></tr>
+          <tr><td class="ref-op"><?= htmlspecialchars($operation['reference']) ?></td><td><?= htmlspecialchars($operation['motif']) ?></td><td><?= htmlspecialchars($operation['categorie'] ?? '') ?></td><td><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td><?= htmlspecialchars(formaterDateCaissepro($operation['date_heure'], $formatDateAdministrateur, true)) ?></td><td class="col-montant <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td><span class="badge <?= $classeStatut ?>"><?= $libelleStatut ?></span></td></tr>
         <?php endforeach; endif; ?>
       </table></div>
       <div class="modal-pied"><a class="btn-modifier" href="#fermer"><i class="fa-solid fa-xmark" aria-hidden="true"></i> Fermer</a><a class="btn-enregistrer" href="index.php?page=operation&caisse=<?= $idCaisse ?>"><i class="fa-solid fa-list" aria-hidden="true"></i> Voir toutes ses opérations</a></div>

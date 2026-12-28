@@ -9,6 +9,7 @@ if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)
 $role = $_SESSION['role'] ?? '';
 $caisses = obtenirCaisses('tous');
 $csrfToken = obtenirCsrfToken();
+$cleRequeteTransfert = bin2hex(random_bytes(32));
 $cleFormulaire = 'admin_transfert_form';
 $donneesTransfert = [];
 
@@ -34,7 +35,7 @@ $statutTransfert = $_GET['statut'] ?? '';
 if (!is_string($statutTransfert)
     || !in_array($statutTransfert, ['', 'en attente', 'valider', 'rejeter'], true)) {
     $statutTransfert = '';
-    $erreursFiltresTransfert[] = 'Le statut sélectionné est invalide.';
+    $erreursFiltresTransfert[] = 'Le statut de transfert sélectionné est invalide.';
 }
 
 $validerDateTransfert = static function ($valeur) {
@@ -118,7 +119,13 @@ $determinerClasseMontantTransfert = static function (array $transfert) use ($cai
         ? 'montant-entree'
         : 'montant-sortie';
 };
-$rendreTableauTransferts = static function (array $transferts) use ($determinerClasseMontantTransfert) {
+$formatDateTransfert = $formatDateAdministrateur === 'court'
+    ? 'jj/mm/aaaa'
+    : $formatDateAdministrateur;
+$rendreTableauTransferts = static function (array $transferts) use (
+    $determinerClasseMontantTransfert,
+    $formatDateTransfert
+) {
     ?>
     <div class="table-transferts-wrapper">
       <table class="table-transferts">
@@ -153,7 +160,7 @@ $rendreTableauTransferts = static function (array $transferts) use ($determinerC
                 <td data-label="Caisse destinataire"><?= htmlspecialchars($transfert['caisse_destination'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
                 <td data-label="Montant transféré" class="montant-transfert <?= $classeMontant ?>"><?= $signeMontant ?> <?= number_format((float) $transfert['montant'], 0, ',', '&nbsp;') ?> FCFA</td>
                 <td data-label="Demandé par"><?= htmlspecialchars($transfert['demandeur'] ?? '—', ENT_QUOTES, 'UTF-8') ?></td>
-                <td data-label="Date et heure"><?= htmlspecialchars($transfert['date_heure'] ? date('d/m/Y H:i', strtotime($transfert['date_heure'])) : '', ENT_QUOTES, 'UTF-8') ?></td>
+                <td data-label="Date et heure"><?= htmlspecialchars(formaterDateCaissepro($transfert['date_heure'], $formatDateTransfert, true), ENT_QUOTES, 'UTF-8') ?></td>
                 <td data-label="Motif"><?= htmlspecialchars($transfert['motif'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
                 <td data-label="Statut"><span class="badge <?= $classeStatut ?>"><?= $libelleStatut ?></span></td>
                 <td data-label="Validé/rejeté par"><?= htmlspecialchars($transfert['validateur'] ?? '—', ENT_QUOTES, 'UTF-8') ?></td>
@@ -181,6 +188,7 @@ $rendreTableauTransferts = static function (array $transferts) use ($determinerC
   <form method="post" action="index.php?page=transfert">
     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrfToken, ENT_QUOTES, 'UTF-8') ?>">
     <input type="hidden" name="action" value="creer_transfert_caisse">
+    <input type="hidden" name="cle_requete" value="<?= htmlspecialchars($cleRequeteTransfert, ENT_QUOTES, 'UTF-8') ?>">
     <div class="champ-param">
       <label for="transfert-source">Caisse source</label>
       <select id="transfert-source" name="id_caisse_source" required>
@@ -222,11 +230,6 @@ $rendreTableauTransferts = static function (array $transferts) use ($determinerC
       <p class="pp">Transferts simples et transferts liés à une dépense.</p>
     </div>
   </div>
-  <div id="erreurs-filtres-transfert" aria-live="polite">
-    <?php foreach ($erreursFiltresTransfert as $erreurFiltre): ?>
-      <p class="erreur-filtre-transfert" role="alert"><?= htmlspecialchars($erreurFiltre, ENT_QUOTES, 'UTF-8') ?></p>
-    <?php endforeach; ?>
-  </div>
   <form class="filtres-transferts" method="get" action="index.php">
     <input type="hidden" name="page" value="transfert">
     <div class="champ-param">
@@ -251,6 +254,11 @@ $rendreTableauTransferts = static function (array $transferts) use ($determinerC
       <a class="btn-modifier" href="index.php?page=transfert">Effacer les filtres</a>
     </div>
   </form>
+  <div id="erreurs-filtres-transfert" aria-live="polite">
+    <?php foreach ($erreursFiltresTransfert as $erreurFiltre): ?>
+      <p class="erreur-filtre-transfert" role="alert"><?= htmlspecialchars($erreurFiltre, ENT_QUOTES, 'UTF-8') ?></p>
+    <?php endforeach; ?>
+  </div>
 
   <div id="transferts-resultats" aria-live="polite">
     <?php $rendreTableauTransferts($historiqueTransferts['transferts']); ?>

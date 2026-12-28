@@ -1,16 +1,21 @@
 <?php
 // Interrompt l'accès aux pages protégées si aucune session authentifiée n'est active.
-$requeteAjaxTransfert = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
-    && ($_GET['page'] ?? '') === 'transfert'
-    && ($_POST['action'] ?? '') === 'creer_transfert_caisse'
+$requeteAjaxJson = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
     && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
 
+function repondreJsonSessionCaissepro($code, $message) {
+    http_response_code($code);
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(['success' => false, 'message' => $message], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if (!isset($_SESSION['auth']) || $_SESSION['auth'] !== true) {
-    if ($requeteAjaxTransfert) {
-        http_response_code(401);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => false, 'message' => 'Votre session a expiré. Veuillez vous reconnecter.'], JSON_UNESCAPED_UNICODE);
-        exit;
+    if ($requeteAjaxJson) {
+        repondreJsonSessionCaissepro(
+            401,
+            'Votre session a expiré. Veuillez vous reconnecter.'
+        );
     }
     header('Location: ' . caisseproRootUrl());
     exit;
@@ -25,11 +30,11 @@ $sessionExpired = $now - $lastActivity > 1800
 if ($sessionExpired) {
     $_SESSION = [];
     session_regenerate_id(true);
-    if ($requeteAjaxTransfert) {
-        http_response_code(401);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => false, 'message' => 'Votre session a expiré. Veuillez vous reconnecter.'], JSON_UNESCAPED_UNICODE);
-        exit;
+    if ($requeteAjaxJson) {
+        repondreJsonSessionCaissepro(
+            401,
+            'Votre session a expiré. Veuillez vous reconnecter.'
+        );
     }
     $_SESSION['session_expired_message'] = 'Votre session a été déconnectée, veuillez vous reconnecter.';
     header('Location: ' . caisseproRootUrl());
@@ -51,11 +56,11 @@ $tablesUtilisateur = [
 $roleUtilisateur = $_SESSION['role'] ?? '';
 if (!isset($tablesUtilisateur[$roleUtilisateur])) {
     $_SESSION['auth'] = false;
-    if ($requeteAjaxTransfert) {
-        http_response_code(403);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => false, 'message' => 'Votre rôle ne permet pas cette action.'], JSON_UNESCAPED_UNICODE);
-        exit;
+    if ($requeteAjaxJson) {
+        repondreJsonSessionCaissepro(
+            403,
+            'Votre rôle ne permet pas cette action.'
+        );
     }
     header('Location: ' . caisseproRootUrl());
     exit;
@@ -77,11 +82,11 @@ if (!$utilisateurConnecte
     || !in_array($etatUtilisateur, ['actif', 'active', 'activé', 'activée'], true)) {
     $_SESSION = [];
     session_regenerate_id(true);
-    if ($requeteAjaxTransfert) {
-        http_response_code(403);
-        header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => false, 'message' => 'Votre compte est inactif. Veuillez contacter votre administrateur.'], JSON_UNESCAPED_UNICODE);
-        exit;
+    if ($requeteAjaxJson) {
+        repondreJsonSessionCaissepro(
+            403,
+            'Votre compte est inactif. Veuillez contacter votre administrateur.'
+        );
     }
     $_SESSION['message_erreur'] = 'Votre compte est inactif. Veuillez contacter votre administrateur.';
     header('Location: ' . caisseproRootUrl());
@@ -108,11 +113,11 @@ if (!empty($_SESSION['must_change_password'])) {
         );
 
     if (!$accesAutorise) {
-        if ($requeteAjaxTransfert) {
-            http_response_code(403);
-            header('Content-Type: application/json; charset=utf-8');
-            echo json_encode(['success' => false, 'message' => 'Veuillez d’abord modifier votre mot de passe.'], JSON_UNESCAPED_UNICODE);
-            exit;
+        if ($requeteAjaxJson) {
+            repondreJsonSessionCaissepro(
+                403,
+                'Veuillez d’abord modifier votre mot de passe.'
+            );
         }
         header('Location: ' . caisseproUrl('pages/' . $roleUtilisateur . '/index.php?page=parametre'));
         exit;

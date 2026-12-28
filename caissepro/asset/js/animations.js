@@ -2,8 +2,8 @@
   "use strict";
 
   var sectionSelector = [
-    ".main-content > :not(.caissepro-flash):not(.modal-fond):not(dialog):not(script):not(style):not(template)",
-    ".main-content :is(section, article, .entete, .titre, .titre-avec-lien, .titre-tb, .stat, .operation, .transaction, .caisse-container, .caisse, .operation-op, .liste-operations, .liste-categories, .liste-utilisateurs, .formulaire-nouvel-admin, .formulaire-demande-transfert, .filtres-transferts, .table-transferts-wrapper, .modal-carte, .modal-entete, .modal-pied, .modal-stats, .param-ligne, .graph-barres, .hero, .logo-container, .hero-text, .form-container, .titre-form, .champ)",
+    ".main-content > :not(.caissepro-flash):not(.modal-fond):not(dialog):not(script):not(style):not(template):not(.liste-operations):not(#demande-transfert-page)",
+    ".main-content :is(section, article, .entete, .titre, .titre-avec-lien, .titre-tb, .stat, .operation, .transaction, .caisse-container, .caisse, .liste-categories, .liste-utilisateurs, .formulaire-nouvel-admin, .formulaire-demande-transfert, .filtres-transferts, .modal-carte, .modal-entete, .modal-pied, .modal-stats, .param-ligne, .graph-barres, .hero, .logo-container, .hero-text, .form-container, .titre-form, .champ):not(.historique-transferts)",
   ].join(",");
 
   var itemSelector = [

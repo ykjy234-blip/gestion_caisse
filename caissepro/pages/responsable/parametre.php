@@ -2,6 +2,7 @@
 $preferences = $preferencesResponsable;
 $nombreAttente = obtenirResumeResponsable((int) $_SESSION['id']);
 $changementObligatoire = !empty($_SESSION['must_change_password']);
+$preferencesGeneralesDisponibles = caisseproTableDisponible('caissepro_preference_generale');
 ?>
 <div class="entete"><div><h2><i class="fa-solid fa-gear" aria-hidden="true"></i> Paramètres</h2><p class="pp">Profil, sécurité et préférences</p></div></div>
 <div class="param-grille">
@@ -38,24 +39,12 @@ $changementObligatoire = !empty($_SESSION['must_change_password']);
       <form action="" method="post">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
         <input type="hidden" name="action" value="modifier_preferences">
-        <div class="champ-param"><label for="devise">Devise</label><select id="devise" name="devise"><option value="XOF" selected>FCFA (XOF)</option></select></div>
-        <div class="champ-param"><label for="format-date">Format de date</label><select id="format-date" name="format_date"><option value="court" <?= $preferences['format_date'] === 'court' ? 'selected' : '' ?>>Court</option><option value="jj/mm/aaaa" <?= $preferences['format_date'] === 'jj/mm/aaaa' ? 'selected' : '' ?>>JJ/MM/AAAA</option><option value="iso" <?= $preferences['format_date'] === 'iso' ? 'selected' : '' ?>>AAAA-MM-JJ</option></select></div>
-        <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
+        <div class="champ-param"><label for="format-date">Format de date</label><select id="format-date" name="format_date" <?= $preferencesGeneralesDisponibles ? '' : 'disabled' ?>><option value="court" <?= $preferences['format_date'] === 'court' ? 'selected' : '' ?>>Court</option><option value="jj/mm/aaaa" <?= $preferences['format_date'] === 'jj/mm/aaaa' ? 'selected' : '' ?>>JJ/MM/AAAA</option><option value="iso" <?= $preferences['format_date'] === 'iso' ? 'selected' : '' ?>>AAAA-MM-JJ</option></select></div>
+        <?php if (!$preferencesGeneralesDisponibles): ?><p class="modal-alerte">Le format de date n’est pas encore persistant. Appliquez <strong>migration_preferences_generales.sql</strong>, puis rechargez cette page.</p><?php endif; ?>
+        <button type="submit" class="btn-enregistrer" <?= $preferencesGeneralesDisponibles ? '' : 'disabled' ?>><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
       </form>
     </section>
-    <section class="carte-param" aria-labelledby="titre-notif">
-      <h3 class="param-titre" id="titre-notif"><i class="fa-solid fa-bell" aria-hidden="true"></i> Notifications</h3>
-      <form action="" method="post">
-        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
-        <input type="hidden" name="action" value="modifier_preferences">
-        <input type="hidden" name="notif_fields_present" value="1">
-        <label class="option-notif" for="notif-attente"><input type="checkbox" id="notif-attente" name="notif_attente" <?= (int) $preferences['notif_attente'] === 1 ? 'checked' : '' ?>><span>Alerter pour chaque opération en attente</span></label>
-        <label class="option-notif" for="notif-negatif"><input type="checkbox" id="notif-negatif" name="notif_negatif" <?= (int) $preferences['notif_negatif'] === 1 ? 'checked' : '' ?>><span>Alerter si le solde d’une caisse est négatif</span></label>
-        <input type="hidden" name="devise" value="<?= htmlspecialchars($preferences['devise']) ?>">
-        <input type="hidden" name="format_date" value="<?= htmlspecialchars($preferences['format_date']) ?>">
-        <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
-      </form>
-    </section>
+    <?php rendreSectionPreferencesNotifications('responsable', $preferences, obtenirCsrfTokenResponsable()); ?>
     <?php endif; ?>
     <section class="carte-param" aria-labelledby="titre-session">
       <h3 class="param-titre" id="titre-session"><i class="fa-solid fa-clock" aria-hidden="true"></i> Session</h3>

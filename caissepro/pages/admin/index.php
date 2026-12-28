@@ -37,7 +37,33 @@ if (($_SESSION['role'] ?? '') !== 'administrateur') {
     exit;
 }
 
-verifierSchemaMinimum();
+$page = $_GET['page'] ?? 'dashboard';
+if (!is_string($page)) {
+    $page = 'dashboard';
+}
+
+try {
+    verifierSchemaMinimum();
+    if ($page === 'transfert') {
+        verifierSchemaTransfertCaisse();
+    }
+} catch (RuntimeException $erreurSchema) {
+    error_log('[CaissePro] Vérification du schéma administrateur échouée : ' . $erreurSchema->getMessage());
+    http_response_code(503);
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST'
+        && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest') {
+        header('Content-Type: application/json; charset=utf-8');
+        echo json_encode([
+            'success' => false,
+            'message' => 'Le service de transfert est temporairement indisponible en raison de sa configuration technique.'
+        ], JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    } else {
+        header('Content-Type: text/html; charset=utf-8');
+        echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Service indisponible - CaissePro</title></head><body><main><h1>Service temporairement indisponible</h1><p>Une structure technique requise est absente ou incompatible. Contactez l’administrateur technique pour vérifier la configuration de la base de données.</p></main></body></html>';
+    }
+    exit;
+}
+$formatDateAdministrateur = obtenirFormatDateUtilisateur('administrateur', (int) $_SESSION['id']);
 obtenirCsrfToken();
 require __DIR__ . '/../../fonction/traitement-admin.php';
 
@@ -46,8 +72,6 @@ if (empty($_SESSION['logout_csrf_token'])) {
 }
 
 $initiale = mb_strtoupper(mb_substr($_SESSION['prenom'] ?? $_SESSION['nom'] ?? '?', 0, 1));
-
-$page = $_GET['page'] ?? 'dashboard';
 
           switch ($page) {
           case 'dashboard':
