@@ -1,25 +1,16 @@
 <?php
-// Adapte les caisses accessibles et le jeton CSRF au rôle de l'utilisateur connecté.
-$role = $_SESSION['role'] ?? '';
-$donneesTransfert = [];
-
-if ($role === 'administrateur') {
-    $caisses = obtenirCaisses('tous');
-    $csrfToken = obtenirCsrfToken();
-    $cleFormulaire = 'admin_transfert_form';
-} elseif ($role === 'caissier') {
-    $caisses = obtenirCaissesCaissier((int) $_SESSION['id']);
-    $csrfToken = obtenirCsrfTokenCaissier();
-    $cleFormulaire = 'caissier_transfert_form';
-} elseif ($role === 'responsable') {
-    $caisses = obtenirCaissesResponsable((int) $_SESSION['id']);
-    $csrfToken = obtenirCsrfTokenResponsable();
-    $cleFormulaire = 'responsable_transfert_form';
-} else {
-    $caisses = [];
-    $csrfToken = '';
-    $cleFormulaire = '';
+if (realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === realpath(__FILE__)
+    || ($_SESSION['role'] ?? '') !== 'administrateur') {
+    http_response_code(403);
+    exit('Accès réservé à l’administrateur.');
 }
+
+// Le contrôleur d'administration authentifie l'administrateur avant d'inclure cette page.
+$role = $_SESSION['role'] ?? '';
+$caisses = obtenirCaisses('tous');
+$csrfToken = obtenirCsrfToken();
+$cleFormulaire = 'admin_transfert_form';
+$donneesTransfert = [];
 
 // Limite la création aux comptes disposant d'au moins deux caisses actives.
 $caissesActives = array_values(array_filter(
@@ -27,10 +18,8 @@ $caissesActives = array_values(array_filter(
     static fn($caisse) => etatGestionActif($caisse['etat'] ?? null)
 ));
 $peutCreerTransfert = count($caissesActives) >= 2;
-if ($cleFormulaire !== '') {
-    $donneesTransfert = $_SESSION[$cleFormulaire] ?? [];
-    unset($_SESSION[$cleFormulaire]);
-}
+$donneesTransfert = $_SESSION[$cleFormulaire] ?? [];
+unset($_SESSION[$cleFormulaire]);
 
 // Valide les filtres d'historique avant leur utilisation dans la requête.
 $erreursFiltresTransfert = [];
@@ -95,23 +84,21 @@ $pageDemandeeTransfert = is_scalar($pageDemandeeTransfert)
     : false;
 $pageDemandeeTransfert = max(1, $pageDemandeeTransfert === false ? 1 : $pageDemandeeTransfert);
 $historiqueTransfertsModal = $historiqueTransferts;
-if ($cleFormulaire !== '') {
-    $historiqueTransferts = obtenirHistoriqueTransfertsCaisse(
+$historiqueTransferts = obtenirHistoriqueTransfertsCaisse(
+    $role,
+    (int) $_SESSION['id'],
+    $filtresTransfert,
+    1,
+    10
+);
+if ($pageDemandeeTransfert > 1) {
+    $historiqueTransfertsModal = obtenirHistoriqueTransfertsCaisse(
         $role,
         (int) $_SESSION['id'],
         $filtresTransfert,
-        1,
+        $pageDemandeeTransfert,
         10
     );
-    if ($pageDemandeeTransfert > 1) {
-        $historiqueTransfertsModal = obtenirHistoriqueTransfertsCaisse(
-            $role,
-            (int) $_SESSION['id'],
-            $filtresTransfert,
-            $pageDemandeeTransfert,
-            10
-        );
-    }
 }
 $determinerClasseMontantTransfert = static function (array $transfert) use ($caisses) {
     $idCaisseSource = (int) ($transfert['id_caisse_source'] ?? 0);

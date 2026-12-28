@@ -75,7 +75,8 @@ unset($_SESSION['responsable_operation_form']);
       <?php if (!$operations): ?>
         <tr><td colspan="9" class="op">Aucune opération trouvée.</td></tr>
       <?php else: foreach ($operations as $operation):
-        $entree = ($operation['type_flux'] ?? '') === 'entree';
+        $entree = operationHistoriqueEstEntrante($operation);
+        $referenceTransfert = referenceTransfertHistorique($operation);
         $statut = $operation['statut_de_validation'];
         $dateValidation = !empty($operation['date_validation'])
             ? date('d/m/y H:i', strtotime($operation['date_validation']))
@@ -84,9 +85,9 @@ unset($_SESSION['responsable_operation_form']);
         $detailsValidation = trim($dateValidation . ($validateur !== '' ? ' · ' . $validateur : ''));
       ?>
         <tr>
-          <td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?></td>
-          <td class="op"><?= htmlspecialchars($operation['motif']) ?></td>
-          <td class="op"><?= htmlspecialchars($operation['categorie'] ?? '') ?></td>
+          <td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?><?php if ($referenceTransfert !== ''): ?><small class="statut-operation-details"><?= htmlspecialchars($referenceTransfert) ?></small><?php endif; ?></td>
+          <td class="op"><?= htmlspecialchars(libelleOperationHistorique($operation)) ?></td>
+          <td class="op"><?= htmlspecialchars(categorieOperationHistorique($operation)) ?></td>
           <td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td>
           <td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td>
           <td class="op"><?= htmlspecialchars(formaterDateResponsable($operation['date_heure'], $preferencesResponsable['format_date'], true)) ?></td>
@@ -100,13 +101,15 @@ unset($_SESSION['responsable_operation_form']);
             </div>
           </td>
           <td class="op">
-            <?php if ($statut === 'en attente'): ?>
+            <?php if ($statut === 'en attente' && !operationHistoriqueLieeATransfert($operation)): ?>
               <form method="post" action="" class="cellule-actions cellule-actions-icones">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
                 <input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>">
                 <button type="submit" name="action" value="valider_operation" class="btn-enregistrer" aria-label="Valider l’opération" title="Valider"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
                 <button type="submit" name="action" value="rejeter_operation" class="btn-rejeter" aria-label="Rejeter l’opération" title="Rejeter"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
               </form>
+            <?php elseif ($statut === 'en attente'): ?>
+              <small>Traitement réservé à l’administrateur</small>
             <?php endif; ?>
           </td>
         </tr>
@@ -132,10 +135,6 @@ unset($_SESSION['responsable_operation_form']);
       <div class="champ-param"><label for="op-categorie">Catégorie</label><select id="op-categorie" name="id_categorie" required><option value="">Sélectionner</option><?php foreach ($categoriesActives as $categorie): ?><option value="<?= (int) $categorie['id_categorie'] ?>" <?= (string) ($donneesFormulaire['id_categorie'] ?? '') === (string) $categorie['id_categorie'] ? 'selected' : '' ?>><?= htmlspecialchars($categorie['libelle']) ?></option><?php endforeach; ?></select></div>
     </div>
     <div class="champ-param"><label for="op-caisse">Caisse</label>    <select id="op-caisse" name="id_caisse" required><option value="">Sélectionner</option><?php foreach ($caissesActives as $caisse): ?><option value="<?= (int) $caisse['id_caisse'] ?>" <?= (string) ($donneesFormulaire['id_caisse'] ?? '') === (string) $caisse['id_caisse'] ? 'selected' : '' ?>><?= htmlspecialchars($caisse['nom']) ?></option><?php endforeach; ?></select></div>
-    <div class="champ-param">
-      <label for="op-caisse-source">Caisse source en cas de solde insuffisant</label>
-      <select id="op-caisse-source" name="id_caisse_source"><option value="">Aucune caisse source</option><?php foreach ($caissesActives as $caisse): ?><option value="<?= (int) $caisse['id_caisse'] ?>" <?= (string) ($donneesFormulaire['id_caisse_source'] ?? '') === (string) $caisse['id_caisse'] ? 'selected' : '' ?>><?= htmlspecialchars($caisse['nom']) ?> — <?= number_format((float) obtenirSoldeCaisse((int) $caisse['id_caisse']), 0, ',', '&nbsp;') ?> FCFA</option><?php endforeach; ?></select>
-    </div>
     <div class="champ-param"><label>Saisi par</label><input type="text" value="<?= htmlspecialchars(trim(($_SESSION['prenom'] ?? '') . ' ' . ($_SESSION['nom'] ?? ''))) ?>" readonly></div>
     <p class="modal-alerte">Statut initial : En attente. Une validation est requise.</p>
     <div class="modal-pied"><a class="btn-modifier btn-valider" href="#fermer">Annuler</a><button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer l’opération</button></div>

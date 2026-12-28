@@ -353,7 +353,7 @@ function obtenirOperations() {
                 ON o.saisi_par_role = 'caissier' AND auteur_caissier.id_caissier = o.saisi_par_id
               LEFT JOIN responsable auteur_responsable
                 ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
-              ORDER BY o.date_heure DESC";
+              ORDER BY o.date_heure DESC, o.id_operation DESC";
 
     $req = $connexion->prepare($query);
     $req->execute();
@@ -479,7 +479,7 @@ function rechercherOperations($recherche = '', $typeFlux = '', $idCaisse = null,
         $params[] = $statut;
     }
 
-    $query .= " ORDER BY o.date_heure DESC";
+    $query .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
     if ($limite !== null) {
         $query .= ' LIMIT ' . max(1, min(1000, (int) $limite));
     }
@@ -537,7 +537,7 @@ function obtenirOperationsEnAttente($caissesActivesUniquement = false) {
               WHERE o.statut_de_validation = 'en attente'
                 AND " . conditionOperationEnAttenteAValider('o') . "
                 " . $filtreCaisse . "
-              ORDER BY o.date_heure DESC";
+              ORDER BY o.date_heure DESC, o.id_operation DESC";
 
     $req = $connexion->prepare($query);
     $req->execute();
@@ -1733,6 +1733,42 @@ function genererReferenceOperation() {
     }
 }
 
+function estMouvementTransfertHistorique(array $operation) {
+    return !empty($operation['transfert_id'])
+        && in_array($operation['transfert_direction'] ?? '', ['sortie', 'entree'], true);
+}
+
+function libelleOperationHistorique(array $operation) {
+    if (estMouvementTransfertHistorique($operation)) {
+        return $operation['transfert_direction'] === 'sortie'
+            ? 'Transfert envoyé'
+            : 'Transfert reçu';
+    }
+    return (string) ($operation['motif'] ?? '');
+}
+
+function categorieOperationHistorique(array $operation) {
+    return estMouvementTransfertHistorique($operation)
+        ? 'Transfert'
+        : (string) ($operation['categorie'] ?? '');
+}
+
+function operationHistoriqueEstEntrante(array $operation) {
+    return estMouvementTransfertHistorique($operation)
+        ? $operation['transfert_direction'] === 'entree'
+        : ($operation['type_flux'] ?? '') === 'entree';
+}
+
+function referenceTransfertHistorique(array $operation) {
+    $idTransfert = $operation['transfert_id'] ?? $operation['transfert_depense_id'] ?? null;
+    return $idTransfert !== null ? 'TRF-' . (int) $idTransfert : '';
+}
+
+function operationHistoriqueLieeATransfert(array $operation) {
+    return !empty($operation['transfert_id'])
+        || !empty($operation['transfert_depense_id']);
+}
+
 // Ajoute une opération et finance automatiquement son déficit par un transfert depuis une caisse choisie.
 function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSource = null) {
     global $connexion;
@@ -1806,17 +1842,10 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
         throw new RuntimeException('Rôle utilisateur non autorisé à saisir une opération.');
     }
 
-    if ($idCaisseSource !== null && $role !== 'administrateur') {
-        $tableAffiliation = $role === 'caissier' ? 'caisse_caissier' : 'caisse_responsable';
-        $colonneUtilisateur = $role === 'caissier' ? 'id_caissier' : 'id_responsable';
-        $reqSource = $connexion->prepare(
-            "SELECT COUNT(*) FROM `$tableAffiliation`
-             WHERE id_caisse = ? AND `$colonneUtilisateur` = ?"
+    if ($role !== 'administrateur' && $idCaisseSource !== null) {
+        throw new DomainException(
+            'Le financement d’une opération par transfert est réservé à l’administrateur.'
         );
-        $reqSource->execute([$idCaisseSource, $idUtilisateur]);
-        if ((int) $reqSource->fetchColumn() !== 1) {
-            throw new RuntimeException('Vous ne pouvez pas utiliser une caisse source qui ne vous est pas affiliée.');
-        }
     }
 
     $verrou = 'caissepro-reference-operation';
@@ -1863,6 +1892,11 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
         $montantTransfert = null;
         if ($typeFlux === 'sortie' && $soldeCaisse < $montant) {
             if ($idCaisseSource === null || $idCaisseSource === $idCaisse) {
+                if ($role !== 'administrateur') {
+                    throw new RuntimeException(
+                        'Solde insuffisant. Le financement de cette opération par transfert doit être effectué par un administrateur.'
+                    );
+                }
                 throw new RuntimeException(
                     'Solde insuffisant. Sélectionnez une caisse source disposant des fonds nécessaires.'
                 );
@@ -2000,14 +2034,13 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant) {
 
     $role = $_SESSION['role'] ?? '';
     $idUtilisateur = (int) ($_SESSION['id'] ?? 0);
-    if ($idUtilisateur <= 0
-        || !in_array($role, ['administrateur', 'caissier', 'responsable'], true)) {
+    if ($idUtilisateur <= 0 || $role !== 'administrateur') {
         throw new DomainException('Utilisateur non autorisé à demander un transfert.');
     }
 
-    $idAdmin = $role === 'administrateur' ? $idUtilisateur : null;
-    $idCaissier = $role === 'caissier' ? $idUtilisateur : null;
-    $idResponsable = $role === 'responsable' ? $idUtilisateur : null;
+    $idAdmin = $idUtilisateur;
+    $idCaissier = null;
+    $idResponsable = null;
 
     $verrou = 'caissepro-reference-operation';
     acquerirVerrouReference($verrou);
@@ -2282,7 +2315,7 @@ function obtenirHistoriqueTransfertsCaisse($role, $idUtilisateur, array $filtres
                        THEN CONCAT(validateur_responsable.prenom, ' ', validateur_responsable.nom)
                      ELSE NULL
                    END AS validateur" . $from . $where . "
-            ORDER BY os.date_heure DESC, t.id_transfert DESC
+            ORDER BY os.date_heure DESC, os.id_operation DESC
             LIMIT " . (int) $parPage . " OFFSET " . (int) $offset;
     $req = $connexion->prepare($sql);
     $req->execute($parametres);
@@ -2636,7 +2669,7 @@ function obtenirOperationsRecentes($limite = 10) {
              SELECT 1 FROM transfert_caisse t
              WHERE t.id_operation_entree = o.id_operation
          )
-         ORDER BY o.date_heure DESC
+         ORDER BY o.date_heure DESC, o.id_operation DESC
          LIMIT " . $limite
     );
     $req->execute();

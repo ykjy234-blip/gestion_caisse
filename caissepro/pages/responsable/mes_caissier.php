@@ -84,24 +84,27 @@ $resumesCaissiers = [];
           <?php if (!$operations): ?>
             <tr><td colspan="7">Aucune opération.</td></tr>
           <?php else: foreach ($operations as $operation):
-            $entree = ($operation['type_flux'] ?? '') === 'entree';
+            $entree = operationHistoriqueEstEntrante($operation);
+            $referenceTransfert = referenceTransfertHistorique($operation);
             $statutOperation = $operation['statut_de_validation'];
           ?>
             <tr>
-              <td class="ref-op"><?= htmlspecialchars($operation['reference']) ?></td>
-              <td><?= htmlspecialchars($operation['motif']) ?></td>
-              <td><?= htmlspecialchars($operation['categorie'] ?? '') ?></td>
+              <td class="ref-op"><?= htmlspecialchars($operation['reference']) ?><?php if ($referenceTransfert !== ''): ?><small class="statut-operation-details"><?= htmlspecialchars($referenceTransfert) ?></small><?php endif; ?></td>
+              <td><?= htmlspecialchars(libelleOperationHistorique($operation)) ?></td>
+              <td><?= htmlspecialchars(categorieOperationHistorique($operation)) ?></td>
               <td><?= htmlspecialchars(formaterDateResponsable($operation['date_heure'], $preferencesResponsable['format_date'], true)) ?></td>
               <td class="col-montant <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?>&nbsp;<?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?>&nbsp;FCFA</td>
               <td><span class="badge <?= $statutOperation === 'valider' ? 'badge-validee' : ($statutOperation === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statutOperation === 'valider' ? 'Validée' : ($statutOperation === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td>
               <td>
-                <?php if ($statutOperation === 'en attente'): ?>
+                <?php if ($statutOperation === 'en attente' && !operationHistoriqueLieeATransfert($operation)): ?>
                   <form method="post" action="" class="cellule-actions cellule-actions-icones">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
                     <input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>">
                     <button type="submit" name="action" value="valider_operation" class="btn-enregistrer" aria-label="Valider l’opération" title="Valider"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
                     <button type="submit" name="action" value="rejeter_operation" class="btn-rejeter" aria-label="Rejeter l’opération" title="Rejeter"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
                   </form>
+                <?php elseif ($statutOperation === 'en attente'): ?>
+                  <small>Traitement réservé à l’administrateur</small>
                 <?php endif; ?>
               </td>
             </tr>

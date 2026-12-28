@@ -67,10 +67,11 @@ $totalOperationsCategorie = array_sum(array_map(static fn($categorie) => (int) $
     <?php if (!$operationsRecentes): ?>
       <tr><td colspan="8" class="op">Aucune opération enregistrée.</td></tr>
     <?php else: foreach ($operationsRecentes as $operation):
-      $entree = ($operation['type_flux'] ?? '') === 'entree';
+      $entree = operationHistoriqueEstEntrante($operation);
+      $referenceTransfert = referenceTransfertHistorique($operation);
       $statut = $operation['statut_de_validation'];
     ?>
-      <tr><td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?></td><td class="op"><?= htmlspecialchars($operation['motif']) ?></td><td class="op"><?= htmlspecialchars($operation['categorie'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['date_heure'] ? date('d/m/Y H:i', strtotime($operation['date_heure'])) : '') ?></td><td class="op <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td class="op"><span class="badge <?= $statut === 'valider' ? 'badge-validee' : ($statut === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statut === 'valider' ? 'Validée' : ($statut === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td></tr>
+      <tr><td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?><?php if ($referenceTransfert !== ''): ?><small class="statut-operation-details"><?= htmlspecialchars($referenceTransfert) ?></small><?php endif; ?></td><td class="op"><?= htmlspecialchars(libelleOperationHistorique($operation)) ?></td><td class="op"><?= htmlspecialchars(categorieOperationHistorique($operation)) ?></td><td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['date_heure'] ? date('d/m/Y H:i', strtotime($operation['date_heure'])) : '') ?></td><td class="op <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td class="op"><span class="badge <?= $statut === 'valider' ? 'badge-validee' : ($statut === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statut === 'valider' ? 'Validée' : ($statut === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td></tr>
     <?php endforeach; endif; ?>
   </table></div>
 </section>

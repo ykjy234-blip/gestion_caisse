@@ -54,15 +54,7 @@ try {
             $_SESSION['message_succes'] = 'Opération enregistrée avec succès.';
             break;
         case 'creer_transfert_caisse':
-            // Enregistre une demande de transfert en attente de validation.
-            creerTransfertCaisse(
-                $_POST['id_caisse_source'] ?? 0,
-                $_POST['id_caisse_destination'] ?? 0,
-                $_POST['montant'] ?? 0
-            );
-            $_SESSION['message_succes'] = 'Demande de transfert enregistrée. Elle sera appliquée après validation.';
-            unset($_SESSION['responsable_transfert_form']);
-            break;
+            throw new DomainException('La gestion des transferts est réservée à l’administrateur.');
         case 'valider_operation':
             // Autorise une opération appartenant au périmètre du responsable connecté.
             validerOperationResponsable((int) $_SESSION['id'], (int) ($_POST['id_operation'] ?? 0));
@@ -153,13 +145,7 @@ try {
     if ($action === 'creer_operation') {
         $_SESSION['responsable_operation_form'] = array_intersect_key(
             $_POST,
-            array_flip(['motif', 'montant', 'id_caisse', 'id_categorie', 'id_caisse_source'])
-        );
-    }
-    if ($action === 'creer_transfert_caisse') {
-        $_SESSION['responsable_transfert_form'] = array_intersect_key(
-            $_POST,
-            array_flip(['id_caisse_source', 'id_caisse_destination', 'montant'])
+            array_flip(['motif', 'montant', 'id_caisse', 'id_categorie'])
         );
     }
     if ($action === 'creer_categorie') {

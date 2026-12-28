@@ -36,15 +36,25 @@ function obtenirCaissesCaissier($idCaissier) {
 function obtenirOperationsCaissier($idCaissier, $recherche = '', $typeFlux = '', $statut = '') {
     global $connexion;
     $sql = "SELECT o.*, ca.nom AS caisse,
-                   COALESCE(cat.libelle, CASE o.type_flux
+                   CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
+                        ELSE COALESCE(cat.libelle, CASE o.type_flux
                        WHEN 'entree' THEN 'Transfert entrant'
                        WHEN 'sortie' THEN 'Transfert sortant'
-                   END) AS categorie,
-                   COALESCE(o.type_flux, cat.type_flux) AS type_flux
+                   END) END AS categorie,
+                   COALESCE(o.type_flux, cat.type_flux) AS type_flux,
+                   t.id_transfert AS transfert_id,
+                   CASE WHEN t.id_operation_sortie = o.id_operation THEN 'sortie'
+                        WHEN t.id_operation_entree = o.id_operation THEN 'entree'
+                   END AS transfert_direction,
+                   t_depense.id_transfert AS transfert_depense_id
             FROM caisse_caissier cc
             INNER JOIN operation o ON o.id_caisse = cc.id_caisse
             LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+            LEFT JOIN transfert_caisse t
+              ON t.id_operation_sortie = o.id_operation
+              OR t.id_operation_entree = o.id_operation
+            LEFT JOIN transfert_caisse t_depense ON t_depense.id_operation_depense = o.id_operation
             WHERE cc.id_caissier = ?";
     $params = [(int) $idCaissier];
 
@@ -61,7 +71,7 @@ function obtenirOperationsCaissier($idCaissier, $recherche = '', $typeFlux = '',
         $sql .= " AND o.statut_de_validation = ?";
         $params[] = $statut;
     }
-    $sql .= " ORDER BY o.date_heure DESC";
+    $sql .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
     $req = $connexion->prepare($sql);
     $req->execute($params);
     return $req->fetchAll(PDO::FETCH_ASSOC);
@@ -116,17 +126,27 @@ function obtenirCaisseCaissier($idCaissier) {
 function obtenirOperationsCaisseCaissier($idCaissier, $recherche = '', $typeFlux = '', $statut = '') {
     global $connexion;
     $sql = "SELECT o.*, ca.nom AS caisse, ca.reference AS reference_caisse,
-                   COALESCE(cat.libelle, CASE o.type_flux
+                   CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
+                        ELSE COALESCE(cat.libelle, CASE o.type_flux
                        WHEN 'entree' THEN 'Transfert entrant'
                        WHEN 'sortie' THEN 'Transfert sortant'
-                   END) AS categorie,
+                   END) END AS categorie,
                    COALESCE(o.type_flux, cat.type_flux) AS type_flux,
+                   t.id_transfert AS transfert_id,
+                   CASE WHEN t.id_operation_sortie = o.id_operation THEN 'sortie'
+                        WHEN t.id_operation_entree = o.id_operation THEN 'entree'
+                   END AS transfert_direction,
+                   t_depense.id_transfert AS transfert_depense_id,
                    COALESCE(CONCAT(auteur_admin.prenom, ' ', auteur_admin.nom),
                             CONCAT(auteur_caissier.prenom, ' ', auteur_caissier.nom),
                             CONCAT(auteur_responsable.prenom, ' ', auteur_responsable.nom)) AS auteur
             FROM operation o
             LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+            LEFT JOIN transfert_caisse t
+              ON t.id_operation_sortie = o.id_operation
+              OR t.id_operation_entree = o.id_operation
+            LEFT JOIN transfert_caisse t_depense ON t_depense.id_operation_depense = o.id_operation
             LEFT JOIN responsable res ON res.id_responsable = o.id_responsable
             LEFT JOIN caissier cai ON cai.id_caissier = o.id_caissier
             LEFT JOIN administrateur adm ON adm.id_admin = o.id_admin
@@ -141,10 +161,7 @@ function obtenirOperationsCaisseCaissier($idCaissier, $recherche = '', $typeFlux
                 FROM caisse_caissier cc
                 WHERE cc.id_caisse = o.id_caisse AND cc.id_caissier = ?
             )
-            AND NOT EXISTS (
-                SELECT 1 FROM transfert_caisse t
-                WHERE t.id_operation_entree = o.id_operation
-            )";
+            ";
     $params = [(int) $idCaissier];
     if ($recherche !== '') {
         $sql .= " AND (o.reference LIKE ? OR o.motif LIKE ?)";
@@ -159,7 +176,7 @@ function obtenirOperationsCaisseCaissier($idCaissier, $recherche = '', $typeFlux
         $sql .= " AND o.statut_de_validation = ?";
         $params[] = $statut;
     }
-    $sql .= " ORDER BY o.date_heure DESC";
+    $sql .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
     $req = $connexion->prepare($sql);
     $req->execute($params);
     return $req->fetchAll(PDO::FETCH_ASSOC);
@@ -211,11 +228,17 @@ function modifierMotDePasseCaissier($idCaissier, $motDePasseActuel, $nouveauMotD
 function obtenirOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $typeFlux = '', $statut = '', $dateDebut = '', $dateFin = '') {
     global $connexion;
     $sql = "SELECT o.*, ca.nom AS caisse, ca.reference AS reference_caisse,
-                   COALESCE(cat.libelle, CASE o.type_flux
+                   CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
+                        ELSE COALESCE(cat.libelle, CASE o.type_flux
                        WHEN 'entree' THEN 'Transfert entrant'
                        WHEN 'sortie' THEN 'Transfert sortant'
-                   END) AS categorie,
+                   END) END AS categorie,
                    COALESCE(o.type_flux, cat.type_flux) AS type_flux,
+                   t.id_transfert AS transfert_id,
+                   CASE WHEN t.id_operation_sortie = o.id_operation THEN 'sortie'
+                        WHEN t.id_operation_entree = o.id_operation THEN 'entree'
+                   END AS transfert_direction,
+                   t_depense.id_transfert AS transfert_depense_id,
                    CONCAT(adm.prenom, ' ', adm.nom) AS validateur_admin,
                    CONCAT(res.prenom, ' ', res.nom) AS validateur_responsable,
                    COALESCE(CONCAT(auteur_admin.prenom, ' ', auteur_admin.nom),
@@ -225,6 +248,10 @@ function obtenirOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $t
             INNER JOIN operation o ON o.id_caisse = cc.id_caisse
             LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+            LEFT JOIN transfert_caisse t
+              ON t.id_operation_sortie = o.id_operation
+              OR t.id_operation_entree = o.id_operation
+            LEFT JOIN transfert_caisse t_depense ON t_depense.id_operation_depense = o.id_operation
             LEFT JOIN administrateur adm ON adm.id_admin = o.id_admin
             LEFT JOIN responsable res ON res.id_responsable = o.id_responsable
             LEFT JOIN caissier cai ON cai.id_caissier = o.id_caissier
@@ -258,7 +285,7 @@ function obtenirOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $t
         $sql .= " AND DATE(o.date_heure) <= ?";
         $params[] = $dateFin;
     }
-    $sql .= " ORDER BY o.date_heure DESC";
+    $sql .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
     $req = $connexion->prepare($sql);
     $req->execute($params);
     return $req->fetchAll(PDO::FETCH_ASSOC);
@@ -385,7 +412,7 @@ function obtenirOperationsCategorieCaissier($idCaissier, $idCategorie) {
                FROM caisse_caissier cc
                WHERE cc.id_caisse = o.id_caisse AND cc.id_caissier = ?
            )
-         ORDER BY o.date_heure DESC"
+         ORDER BY o.date_heure DESC, o.id_operation DESC"
     );
     $req->execute([(int) $idCategorie, (int) $idCaissier]);
     return $req->fetchAll(PDO::FETCH_ASSOC);

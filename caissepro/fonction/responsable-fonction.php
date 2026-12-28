@@ -78,11 +78,17 @@ function obtenirCaissiersResponsable($idResponsable) {
 function obtenirOperationsResponsable($idResponsable, $recherche = '', $typeFlux = '', $statut = '') {
     global $connexion;
     $sql = "SELECT o.*, ca.nom AS caisse,
-                   COALESCE(cat.libelle, CASE o.type_flux
+                   CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
+                        ELSE COALESCE(cat.libelle, CASE o.type_flux
                        WHEN 'entree' THEN 'Transfert entrant'
                        WHEN 'sortie' THEN 'Transfert sortant'
-                   END) AS categorie,
+                   END) END AS categorie,
                    COALESCE(o.type_flux, cat.type_flux) AS type_flux,
+                   t.id_transfert AS transfert_id,
+                   CASE WHEN t.id_operation_sortie = o.id_operation THEN 'sortie'
+                        WHEN t.id_operation_entree = o.id_operation THEN 'entree'
+                   END AS transfert_direction,
+                   t_depense.id_transfert AS transfert_depense_id,
                    COALESCE(CONCAT(auteur_admin.prenom, ' ', auteur_admin.nom),
                             CONCAT(auteur_caissier.prenom, ' ', auteur_caissier.nom),
                             CONCAT(auteur_responsable.prenom, ' ', auteur_responsable.nom)) AS auteur
@@ -90,6 +96,10 @@ function obtenirOperationsResponsable($idResponsable, $recherche = '', $typeFlux
             INNER JOIN operation o ON o.id_caisse = cr.id_caisse
             LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+            LEFT JOIN transfert_caisse t
+              ON t.id_operation_sortie = o.id_operation
+              OR t.id_operation_entree = o.id_operation
+            LEFT JOIN transfert_caisse t_depense ON t_depense.id_operation_depense = o.id_operation
             LEFT JOIN caissier cai ON cai.id_caissier = o.id_caissier
             LEFT JOIN administrateur auteur_admin
               ON o.saisi_par_role = 'administrateur' AND auteur_admin.id_admin = o.saisi_par_id
@@ -112,7 +122,7 @@ function obtenirOperationsResponsable($idResponsable, $recherche = '', $typeFlux
         $sql .= " AND o.statut_de_validation = ?";
         $params[] = $statut;
     }
-    $sql .= " ORDER BY o.date_heure DESC";
+    $sql .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
     $req = $connexion->prepare($sql);
     $req->execute($params);
     return $req->fetchAll(PDO::FETCH_ASSOC);
@@ -224,20 +234,9 @@ function validerOperationResponsable($idResponsable, $idOperation) {
         $transfert = obtenirTransfertCaisseAssocie($idOperation);
 
         if ($transfert) {
-            $ids = [(int) $transfert['id_operation_sortie'], (int) $transfert['id_operation_entree']];
-            if ($transfert['id_operation_depense'] !== null) {
-                $ids[] = (int) $transfert['id_operation_depense'];
-            }
-            foreach ($ids as $idOperationTransfert) {
-                if (!responsablePeutTraiterOperation($idResponsable, $idOperationTransfert)) {
-                    throw new RuntimeException('Vous devez superviser les deux caisses du transfert pour le traiter.');
-                }
-            }
-
-            if ((int) $transfert['id_operation_depense'] === (int) $idOperation) {
-                throw new RuntimeException('La dépense associée ne peut être validée avant le transfert.');
-            }
-            appliquerStatutTransfertCaisse($transfert, 'valider', 'responsable', $idResponsable);
+            throw new DomainException(
+                'Le traitement des transferts et des opérations associées est réservé à l’administrateur.'
+            );
         } else {
             $req = $connexion->prepare(
                 "SELECT o.id_caisse, o.montant, COALESCE(o.type_flux, c.type_flux) AS type_flux
@@ -297,17 +296,9 @@ function rejeterOperationResponsable($idResponsable, $idOperation) {
         $transfert = obtenirTransfertCaisseAssocie($idOperation);
 
         if ($transfert) {
-            $ids = [(int) $transfert['id_operation_sortie'], (int) $transfert['id_operation_entree']];
-            if ($transfert['id_operation_depense'] !== null) {
-                $ids[] = (int) $transfert['id_operation_depense'];
-            }
-            foreach ($ids as $idOperationTransfert) {
-                if (!responsablePeutTraiterOperation($idResponsable, $idOperationTransfert)) {
-                    throw new RuntimeException('Vous devez superviser les deux caisses du transfert pour le traiter.');
-                }
-            }
-
-            appliquerStatutTransfertCaisse($transfert, 'rejeter', 'responsable', $idResponsable);
+            throw new DomainException(
+                'Le traitement des transferts et des opérations associées est réservé à l’administrateur.'
+            );
         } else {
             $req = $connexion->prepare(
                 "UPDATE operation
@@ -331,11 +322,17 @@ function rejeterOperationResponsable($idResponsable, $idOperation) {
 function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $typeFlux = '', $idCaisse = '', $idCategorie = '', $statut = '', $idCaissier = '') {
     global $connexion;
     $sql = "SELECT o.*, ca.nom AS caisse, ca.reference AS reference_caisse,
-                   COALESCE(cat.libelle, CASE o.type_flux
+                   CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
+                        ELSE COALESCE(cat.libelle, CASE o.type_flux
                        WHEN 'entree' THEN 'Transfert entrant'
                        WHEN 'sortie' THEN 'Transfert sortant'
-                   END) AS categorie,
+                   END) END AS categorie,
                    COALESCE(o.type_flux, cat.type_flux) AS type_flux,
+                   t.id_transfert AS transfert_id,
+                   CASE WHEN t.id_operation_sortie = o.id_operation THEN 'sortie'
+                        WHEN t.id_operation_entree = o.id_operation THEN 'entree'
+                   END AS transfert_direction,
+                   t_depense.id_transfert AS transfert_depense_id,
                    COALESCE(CONCAT(auteur_admin.prenom, ' ', auteur_admin.nom),
                             CONCAT(auteur_caissier.prenom, ' ', auteur_caissier.nom),
                             CONCAT(auteur_responsable.prenom, ' ', auteur_responsable.nom)) AS auteur,
@@ -355,6 +352,10 @@ function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $
             INNER JOIN operation o ON o.id_caisse = cr.id_caisse
             LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+            LEFT JOIN transfert_caisse t
+              ON t.id_operation_sortie = o.id_operation
+              OR t.id_operation_entree = o.id_operation
+            LEFT JOIN transfert_caisse t_depense ON t_depense.id_operation_depense = o.id_operation
             LEFT JOIN caissier cai ON cai.id_caissier = o.id_caissier
             LEFT JOIN responsable res ON res.id_responsable = o.id_responsable
             LEFT JOIN administrateur adm ON adm.id_admin = o.id_admin
@@ -394,7 +395,7 @@ function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $
         )";
         $params[] = (int) $idCaissier;
     }
-    $sql .= " ORDER BY o.date_heure DESC";
+    $sql .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
     $req = $connexion->prepare($sql);
     $req->execute($params);
     return $req->fetchAll(PDO::FETCH_ASSOC);
@@ -553,11 +554,17 @@ function obtenirResumeCaissierResponsable($idResponsable, $idCaissier, $idCaisse
 function obtenirOperationsCaissierResponsable($idResponsable, $idCaissier, $idCaisse, $limite = null) {
     global $connexion;
     $sql = "SELECT o.*, ca.nom AS caisse,
-                COALESCE(cat.libelle, CASE o.type_flux
+                CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
+                     ELSE COALESCE(cat.libelle, CASE o.type_flux
                     WHEN 'entree' THEN 'Transfert entrant'
                     WHEN 'sortie' THEN 'Transfert sortant'
-                END) AS categorie,
+                END) END AS categorie,
                 COALESCE(o.type_flux, cat.type_flux) AS type_flux,
+                t.id_transfert AS transfert_id,
+                CASE WHEN t.id_operation_sortie = o.id_operation THEN 'sortie'
+                     WHEN t.id_operation_entree = o.id_operation THEN 'entree'
+                END AS transfert_direction,
+                t_depense.id_transfert AS transfert_depense_id,
                 COALESCE(CONCAT(auteur_admin.prenom, ' ', auteur_admin.nom),
                          CONCAT(auteur_caissier.prenom, ' ', auteur_caissier.nom),
                          CONCAT(auteur_responsable.prenom, ' ', auteur_responsable.nom)) AS auteur
@@ -566,6 +573,10 @@ function obtenirOperationsCaissierResponsable($idResponsable, $idCaissier, $idCa
          INNER JOIN caisse_caissier cc ON cc.id_caisse = o.id_caisse
          LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+         LEFT JOIN transfert_caisse t
+           ON t.id_operation_sortie = o.id_operation
+           OR t.id_operation_entree = o.id_operation
+         LEFT JOIN transfert_caisse t_depense ON t_depense.id_operation_depense = o.id_operation
          LEFT JOIN responsable res ON res.id_responsable = o.id_responsable
          LEFT JOIN caissier cai ON cai.id_caissier = o.id_caissier
          LEFT JOIN administrateur adm ON adm.id_admin = o.id_admin

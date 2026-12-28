@@ -30,7 +30,8 @@ unset($_SESSION['caissier_operation_form']);
     <?php if (!$operations): ?>
       <tr><td colspan="8" class="op">Aucune opération trouvée.</td></tr>
     <?php else: foreach ($operations as $operation):
-      $entree = ($operation['type_flux'] ?? '') === 'entree';
+      $entree = operationHistoriqueEstEntrante($operation);
+      $referenceTransfert = referenceTransfertHistorique($operation);
       $statutOperation = $operation['statut_de_validation'];
       $dateValidation = !empty($operation['date_validation'])
           ? date('d/m/y H:i', strtotime($operation['date_validation']))
@@ -41,7 +42,7 @@ unset($_SESSION['caissier_operation_form']);
       $validateur = formaterValidateurOperation($validateurBrut);
       $detailsValidation = trim($dateValidation . ($validateur !== '' ? ' · ' . $validateur : ''));
     ?>
-      <tr><td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?></td><td class="op"><?= htmlspecialchars($operation['motif']) ?></td><td class="op"><?= htmlspecialchars($operation['categorie'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['date_heure'] ? date('d/m/Y H:i', strtotime($operation['date_heure'])) : '') ?></td><td class="op <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td class="op"><div class="statut-operation"><span class="badge <?= $statutOperation === 'valider' ? 'badge-validee' : ($statutOperation === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statutOperation === 'valider' ? 'Validée' : ($statutOperation === 'rejeter' ? 'Rejetée' : 'En attente') ?></span><?php if ($detailsValidation !== ''): ?><small class="statut-operation-details" title="<?= htmlspecialchars($detailsValidation) ?>"><?= htmlspecialchars($detailsValidation) ?></small><?php endif; ?></div></td></tr>
+      <tr><td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?><?php if ($referenceTransfert !== ''): ?><small class="statut-operation-details"><?= htmlspecialchars($referenceTransfert) ?></small><?php endif; ?></td><td class="op"><?= htmlspecialchars(libelleOperationHistorique($operation)) ?></td><td class="op"><?= htmlspecialchars(categorieOperationHistorique($operation)) ?></td><td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['date_heure'] ? date('d/m/Y H:i', strtotime($operation['date_heure'])) : '') ?></td><td class="op <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td><td class="op"><div class="statut-operation"><span class="badge <?= $statutOperation === 'valider' ? 'badge-validee' : ($statutOperation === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statutOperation === 'valider' ? 'Validée' : ($statutOperation === 'rejeter' ? 'Rejetée' : 'En attente') ?></span><?php if ($detailsValidation !== ''): ?><small class="statut-operation-details" title="<?= htmlspecialchars($detailsValidation) ?>"><?= htmlspecialchars($detailsValidation) ?></small><?php endif; ?></div></td></tr>
     <?php endforeach; endif; ?>
   </table></div>
   <div class="footer"><p class="pp-footer"><?= count($operations) ?> résultat(s)</p></div>

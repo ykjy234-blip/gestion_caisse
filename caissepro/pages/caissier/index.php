@@ -37,6 +37,11 @@ if (($_SESSION['role'] ?? '') !== 'caissier') {
     exit;
 }
 
+if (($_GET['page'] ?? '') === 'transfert') {
+    http_response_code(403);
+    exit('La gestion des transferts est réservée à l’administrateur.');
+}
+
 verifierSchemaMinimum();
 require(__DIR__ . '/../../fonction/traitement-caissier.php');
 
@@ -57,9 +62,6 @@ $page = $_GET['page'] ?? 'dashboard';
               break;
           case 'operation':
               $fichier = __DIR__ . '/operation.php';
-              break;
-          case 'transfert':
-              $fichier = __DIR__ . '/../demande_transfert.php';
               break;
           case 'categorie':
               $fichier = __DIR__ . '/categorie.php';
@@ -96,7 +98,6 @@ $page = $_GET['page'] ?? 'dashboard';
         <ul>
           <li><a href="index.php?page=dashboard" class="<?= $page === 'dashboard' ? 'active' : '' ?>"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Tableau de bord</a></li>
           <li><a href="index.php?page=operation" class="<?= $page === 'operation' ? 'active' : '' ?>"><i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> Opérations</a></li>
-          <li><a href="index.php?page=transfert" class="<?= $page === 'transfert' ? 'active' : '' ?>"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Demander un transfert</a></li>
           <li><a href="index.php?page=caisse" class="<?= $page === 'caisse' ? 'active' : '' ?>"><i class="fa-solid fa-cash-register" aria-hidden="true"></i> Caisses</a></li>
           <li><a href="index.php?page=categorie" class="<?= $page === 'categorie' ? 'active' : '' ?>"><i class="fa-solid fa-tags" aria-hidden="true"></i> Catégories</a></li>
         </ul>
@@ -135,7 +136,6 @@ $page = $_GET['page'] ?? 'dashboard';
     <script src="<?= caisseproUrl('asset/js/notifications.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/interactions.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/interactions.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/animations.js') ?>"></script>
-    <?php if ($page === 'transfert'): ?><script src="<?= caisseproUrl('asset/js/historique-transferts.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/historique-transferts.js') ?>"></script><?php endif; ?>
   </body>
 </html> 
 
