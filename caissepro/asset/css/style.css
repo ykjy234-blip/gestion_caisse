@@ -489,6 +489,11 @@ a.btn-modifier:hover {
   color: #8a4b08;
 }
 
+.badge-caisse {
+  background-color: #e9edf2;
+  color: var(--couleur-gris);
+}
+
 /* ----- Tableaux ----- */
 
 .operation-op {
@@ -679,6 +684,16 @@ td.op {
   background-color: var(--couleur-surface);
   border: 1px solid var(--couleur-bordure);
   border-radius: 10px;
+}
+
+.formulaire-nouvel-admin #admin-statut:has(option[value="Actif"]:checked) {
+  color: var(--couleur-entree);
+  background-color: var(--couleur-actif-fond);
+}
+
+.formulaire-nouvel-admin #admin-statut:has(option[value="Inactif"]:checked) {
+  color: var(--couleur-sortie);
+  background-color: #fde4e9;
 }
 
 .champ-param input::placeholder {

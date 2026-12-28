@@ -51,7 +51,7 @@ $nombreCaisses = count($caissesPersonnelles);
       <div class="info-ligne"><dt>Référence</dt><dd><?= htmlspecialchars($caisse['reference']) ?></dd></div>
       <div class="info-ligne"><dt>Date de création</dt><dd><?= htmlspecialchars(formaterDateResponsable($caisse['date_creation'], $preferencesResponsable['format_date'])) ?></dd></div>
       <div class="info-ligne"><dt>Responsable</dt><dd><?= htmlspecialchars(trim(($_SESSION['prenom'] ?? '') . ' ' . ($_SESSION['nom'] ?? ''))) ?> (moi)</dd></div>
-      <div class="info-ligne"><dt>État</dt><dd><span class="badge <?= $caisseActive ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseActive ? 'Active' : 'Inactive' ?></span></dd></div>
+      <div class="info-ligne"><dt>État</dt><dd><span class="badge <?= $caisseActive ? 'badge-validee' : 'badge-caisse' ?>"><?= $caisseActive ? 'Active' : 'Inactive' ?></span></dd></div>
     </dl>
   </article>
 </section>
@@ -89,7 +89,7 @@ $nombreCaisses = count($caissesPersonnelles);
           <div class="modal-stat"><span class="modal-stat-label">Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resumeMulti['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div>
           <div class="modal-stat"><span class="modal-stat-label">Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resumeMulti['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div>
         </div>
-        <span class="badge <?= $caisseMultiActive ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseMultiActive ? 'Active' : 'Inactive' ?></span>
+        <span class="badge <?= $caisseMultiActive ? 'badge-validee' : 'badge-caisse' ?>"><?= $caisseMultiActive ? 'Active' : 'Inactive' ?></span>
       </a>
     </article>
   <?php endforeach; ?>

@@ -15,7 +15,7 @@ unset($_SESSION['responsable_categorie_form']);
         <tr>
           <td data-label="Libellé" class="libelle-cat"><i class="fa-solid fa-tag" aria-hidden="true"></i> <?= htmlspecialchars($categorie['libelle']) ?></td>
           <td data-label="Type de flux"><span class="badge <?= $categorie['type_flux'] === 'entree' ? 'badge-entree' : 'badge-sortie' ?>"><i class="fa-solid <?= $categorie['type_flux'] === 'entree' ? 'fa-arrow-down' : 'fa-arrow-up' ?>" aria-hidden="true"></i> <?= $categorie['type_flux'] === 'entree' ? 'Entrée' : 'Sortie' ?></span></td>
-          <td data-label="État"><span class="badge <?= $categorieActive ? 'badge-validee' : 'badge-attente' ?>"><?= $categorieActive ? 'Active' : 'Inactive' ?></span></td>
+          <td data-label="État"><span class="badge <?= $categorieActive ? 'badge-validee' : 'badge-rejete' ?>"><?= $categorieActive ? 'Active' : 'Inactive' ?></span></td>
           <td data-label="Validées"><?= (int) $categorie['nombre_operations_validees'] ?></td>
           <td data-label="En attente"><?= (int) $categorie['nombre_operations_en_attente'] ?></td>
           <td data-label="Rejetées"><?= (int) $categorie['nombre_operations_rejetees'] ?></td>
@@ -44,7 +44,7 @@ unset($_SESSION['responsable_categorie_form']);
 <div class="modal-fond" id="modifier-categorie-<?= (int) $categorie['id_categorie'] ?>" role="dialog" aria-modal="true" aria-labelledby="titre-modif-cat-<?= (int) $categorie['id_categorie'] ?>">
   <a class="modal-arriere" href="#" aria-label="Fermer"></a>
   <div class="modal-carte">
-    <div class="modal-entete"><div><h2 class="modal-titre" id="titre-modif-cat-<?= (int) $categorie['id_categorie'] ?>"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> <?= $categorieActive ? 'Modifier la catégorie' : 'Consulter la catégorie' ?></h2><p class="modal-sous-titre"><?= htmlspecialchars($categorie['libelle']) ?> · <?= $categorieActive ? 'Active' : 'Inactive' ?></p></div><a class="modal-fermer" href="#" aria-label="Fermer">&times;</a></div>
+    <div class="modal-entete"><div><h2 class="modal-titre" id="titre-modif-cat-<?= (int) $categorie['id_categorie'] ?>"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> <?= $categorieActive ? 'Modifier la catégorie' : 'Consulter la catégorie' ?></h2><p class="modal-sous-titre"><?= htmlspecialchars($categorie['libelle']) ?> · <span class="badge <?= $categorieActive ? 'badge-validee' : 'badge-rejete' ?>"><?= $categorieActive ? 'Active' : 'Inactive' ?></span></p></div><a class="modal-fermer" href="#" aria-label="Fermer">&times;</a></div>
     <div class="modal-stats modal-stats-4">
       <div class="modal-stat"><span class="modal-stat-label">Validées</span><span class="modal-stat-valeur"><?= (int) $categorieDetail['nombre_operations_validees'] ?></span></div>
       <div class="modal-stat"><span class="modal-stat-label">En attente</span><span class="modal-stat-valeur"><?= (int) $categorieDetail['nombre_operations_en_attente'] ?></span></div>

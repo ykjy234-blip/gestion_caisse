@@ -22,7 +22,7 @@ $resumesCaissiers = [];
     <button type="submit" class="btn-modifier">Filtrer</button>
   </form>
   <table class="table-caissiers">
-    <tr><th>Caissier</th><th>Caisse</th><th class="col-nombre">Solde</th><th class="col-nombre">Entrées</th><th class="col-nombre">Sorties</th><th>En attente</th><th>Statut</th><th>Actions</th></tr>
+    <tr><th>Caissier</th><th>Caisse</th><th class="col-nombre">Solde</th><th class="col-nombre">Entrées</th><th class="col-nombre">Sorties</th><th>En attente</th><th>Statut du caissier</th><th>Actions</th></tr>
     <?php if (!$caissiers): ?>
       <tr><td colspan="8">Aucun caissier trouvé.</td></tr>
     <?php else: foreach ($caissiers as $caissier):
@@ -34,10 +34,11 @@ $resumesCaissiers = [];
       $initiales = mb_strtoupper(mb_substr($caissier['prenom'], 0, 1) . mb_substr($caissier['nom'], 0, 1));
       $solde = (float) $resume['entrees'] - (float) $resume['sorties'];
       $caissierActif = caissierResponsableActif($caissier);
+      $caisseActive = etatGestionActif($caissier['etat_caisse'] ?? null);
     ?>
       <tr>
         <td><div class="avatar-nom"><span class="avatar"><?= htmlspecialchars($initiales) ?></span><div class="caissier-infos"><strong><?= htmlspecialchars(trim($caissier['prenom'] . ' ' . $caissier['nom'])) ?></strong><span class="caissier-email"><?= htmlspecialchars($caissier['email']) ?></span></div></div></td>
-        <td><div class="cellule-double"><span><?= htmlspecialchars($caissier['caisse']) ?></span><span class="caisse-code"><?= htmlspecialchars($caissier['reference_caisse']) ?></span><?php if (!etatGestionActif($caissier['etat_caisse'] ?? null)): ?><span class="badge badge-attente">Inactive</span><?php elseif (!$caissierActif): ?><span class="badge badge-rejete">Inactif</span><?php else: ?><span class="badge badge-validee">Actif</span><?php endif; ?></div></td>
+        <td><div class="cellule-double"><span><?= htmlspecialchars($caissier['caisse']) ?></span><span class="caisse-code"><?= htmlspecialchars($caissier['reference_caisse']) ?></span><span class="badge <?= $caisseActive ? 'badge-validee' : 'badge-rejete' ?>" title="Statut de la caisse"><?= $caisseActive ? 'Caisse active' : 'Caisse inactive' ?></span></div></td>
         <td class="col-nombre montant-solde"><?= number_format($solde, 0, ',', '&nbsp;') ?> FCFA</td>
         <td class="col-nombre valeur-entree"><?= number_format((float) $resume['entrees'], 0, ',', '&nbsp;') ?></td>
         <td class="col-nombre valeur-sortie"><?= number_format((float) $resume['sorties'], 0, ',', '&nbsp;') ?></td>
@@ -57,16 +58,17 @@ $resumesCaissiers = [];
     $derniere = $operations[0] ?? null;
     $initiales = mb_strtoupper(mb_substr($caissier['prenom'], 0, 1) . mb_substr($caissier['nom'], 0, 1));
     $caissierActif = caissierResponsableActif($caissier);
+    $caisseActive = etatGestionActif($caissier['etat_caisse'] ?? null);
   ?>
     <dialog class="modal-fond modal-caissier" id="<?= htmlspecialchars($idDetailCaissier, ENT_QUOTES, 'UTF-8') ?>" aria-labelledby="titre-detail-<?= htmlspecialchars($idDetailCaissier, ENT_QUOTES, 'UTF-8') ?>" tabindex="-1">
       <button type="button" class="modal-arriere" data-modal-close aria-label="Fermer" tabindex="-1"></button>
       <div class="modal-carte modal-large">
         <div class="modal-entete modal-profil">
           <div class="profil-resume"><span class="profil-avatar" aria-hidden="true"><?= htmlspecialchars($initiales) ?></span><div class="profil-infos"><h3 class="profil-nom" id="titre-detail-<?= $idDetailCaissier ?>"><i class="fa-solid fa-user" aria-hidden="true"></i> <?= htmlspecialchars(trim($caissier['prenom'] . ' ' . $caissier['nom'])) ?></h3><span class="profil-role"><?= htmlspecialchars($caissier['email']) ?></span></div></div>
-          <div class="modal-profil-droite"><button type="button" class="modal-fermer" data-modal-close aria-label="Fermer">&times;</button><span class="badge <?= $caissierActif ? 'badge-validee' : 'badge-rejete' ?>"><?= $caissierActif ? 'Actif' : 'Inactif' ?></span></div>
+          <div class="modal-profil-droite"><button type="button" class="modal-fermer" data-modal-close aria-label="Fermer">&times;</button><span class="badge <?= $caissierActif ? 'badge-validee' : 'badge-rejete' ?>" title="Statut du compte du caissier"><?= $caissierActif ? 'Actif' : 'Inactif' ?></span></div>
         </div>
         <dl class="detail-infos">
-          <div class="detail-info"><dt>Caisse affiliée</dt><dd><?= htmlspecialchars($caissier['caisse']) ?> · <?= htmlspecialchars($caissier['reference_caisse']) ?><?php if (!etatGestionActif($caissier['etat_caisse'] ?? null)): ?> <span class="badge badge-attente">Inactive</span><?php elseif (!$caissierActif): ?> <span class="badge badge-rejete">Inactif</span><?php else: ?> <span class="badge badge-validee">Actif</span><?php endif; ?></dd></div>
+          <div class="detail-info"><dt>Caisse affiliée</dt><dd><?= htmlspecialchars($caissier['caisse']) ?> · <?= htmlspecialchars($caissier['reference_caisse']) ?> <span class="badge <?= $caisseActive ? 'badge-validee' : 'badge-rejete' ?>" title="Statut de la caisse"><?= $caisseActive ? 'Caisse active' : 'Caisse inactive' ?></span></dd></div>
           <div class="detail-info"><dt>Rôle</dt><dd>Caissier</dd></div>
           <div class="detail-info"><dt>Dernière saisie</dt><dd><?= htmlspecialchars($derniere ? formaterDateResponsable($derniere['date_heure'], $preferencesResponsable['format_date'], true) : '-') ?></dd></div>
           <div class="detail-info"><dt>Compte créé le</dt><dd><?= htmlspecialchars(formaterDateResponsable($caissier['date_creation'] ?? null, $preferencesResponsable['format_date'])) ?></dd></div>

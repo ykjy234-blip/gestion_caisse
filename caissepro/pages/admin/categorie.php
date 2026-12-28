@@ -31,7 +31,7 @@
           <tr>
             <td data-label="Libellé" class="libelle-cat"><i class="fa-solid fa-tag" aria-hidden="true"></i> <?= htmlspecialchars($categorie['libelle']) ?></td>
             <td data-label="Type de flux"><span class="badge <?= $estEntree ? 'badge-entree' : 'badge-sortie' ?>"><i class="fa-solid <?= $estEntree ? 'fa-arrow-down' : 'fa-arrow-up' ?>" aria-hidden="true"></i> <?= $estEntree ? 'Entrée' : 'Sortie' ?></span></td>
-            <td data-label="État"><span class="badge <?= $categorieActive ? 'badge-validee' : 'badge-attente' ?>"><?= $categorieActive ? 'Active' : 'Inactive' ?></span></td>
+            <td data-label="État"><span class="badge <?= $categorieActive ? 'badge-validee' : 'badge-rejete' ?>"><?= $categorieActive ? 'Active' : 'Inactive' ?></span></td>
             <td data-label="Validées"><?= (int) $categorie['nombre_operations_validees'] ?></td>
             <td data-label="En attente"><?= (int) $categorie['nombre_operations_en_attente'] ?></td>
             <td data-label="Rejetées"><?= (int) $categorie['nombre_operations_rejetees'] ?></td>
@@ -72,7 +72,7 @@
       <div class="modal-entete">
         <div>
           <h2 class="modal-titre" id="titre-modif-cat-<?= (int) $categorie['id_categorie'] ?>"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Modifier la catégorie</h2>
-          <p class="modal-sous-titre"><?= htmlspecialchars($categorie['libelle']) ?></p>
+          <p class="modal-sous-titre"><?= htmlspecialchars($categorie['libelle']) ?> · <span class="badge <?= $categorieActive ? 'badge-validee' : 'badge-rejete' ?>"><?= $categorieActive ? 'Active' : 'Inactive' ?></span></p>
         </div>
         <a class="modal-fermer" href="#" aria-label="Fermer">&times;</a>
       </div>

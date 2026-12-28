@@ -38,7 +38,7 @@ $utilisateurs = array_merge(
           <td><div class="avatar-nom"><span class="avatar"><?= htmlspecialchars($initiales) ?></span><strong><?= htmlspecialchars(trim($utilisateur['prenom'] . ' ' . $utilisateur['nom'])) ?></strong></div></td>
           <td><?= htmlspecialchars($utilisateur['email']) ?></td>
           <td><?= $utilisateur['role'] === 'caissier' ? 'Caissier' : 'Responsable' ?></td>
-          <td><span class="badge <?= $accesActif ? 'badge-validee' : 'badge-attente' ?>"><?= htmlspecialchars($libelleAcces) ?></span></td>
+          <td><span class="badge <?= $accesActif ? 'badge-validee' : 'badge-rejete' ?>"><?= htmlspecialchars($libelleAcces) ?></span></td>
           <td><?= (int) $nombre ?></td>
           <td><a class="btn-modifier" href="#modifier-utilisateur-<?= $utilisateur['role'] ?>-<?= $id ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i> Modifier</a></td>
         </tr>
@@ -66,6 +66,7 @@ $utilisateurs = array_merge(
   $id = (int) $utilisateur[$cle];
   $nombre = $statistiquesOperations['saisies'][$role][$id] ?? 0;
   $aDesOperations = ($statistiquesOperations['associees'][$role][$id] ?? 0) > 0;
+  $accesActif = etatGestionActif($utilisateur['etat']) && $utilisateur['statut'] === 'Actif';
 ?>
   <div class="modal-fond" id="modifier-utilisateur-<?= $role ?>-<?= $id ?>" role="dialog" aria-modal="true" aria-labelledby="titre-modif-user-<?= $role ?>-<?= $id ?>">
     <a class="modal-arriere" href="#utilisateurs" aria-label="Fermer"></a>
@@ -75,7 +76,7 @@ $utilisateurs = array_merge(
       <input type="hidden" name="role" value="<?= $role ?>">
       <input type="hidden" name="id" value="<?= $id ?>">
       <div class="modal-entete"><div><h3 class="modal-titre" id="titre-modif-user-<?= $role ?>-<?= $id ?>"><i class="fa-solid fa-user-pen" aria-hidden="true"></i> Modifier l’utilisateur</h3><p class="modal-sous-titre"><?= htmlspecialchars(trim($utilisateur['prenom'] . ' ' . $utilisateur['nom'])) ?> · <?= ucfirst($role) ?></p></div><a class="modal-fermer" href="#utilisateurs" aria-label="Fermer">&times;</a></div>
-      <div class="modal-stats"><div class="modal-stat"><span class="modal-stat-label">Opérations saisies</span><span class="modal-stat-valeur"><?= (int) $nombre ?></span></div><div class="modal-stat"><span class="modal-stat-label">Statut</span><span class="modal-stat-valeur"><?= htmlspecialchars($utilisateur['statut']) ?></span></div></div>
+      <div class="modal-stats"><div class="modal-stat"><span class="modal-stat-label">Opérations saisies</span><span class="modal-stat-valeur"><?= (int) $nombre ?></span></div><div class="modal-stat"><span class="modal-stat-label">Accès</span><span class="badge <?= $accesActif ? 'badge-validee' : 'badge-rejete' ?>"><?= $accesActif ? 'Actif' : 'Inactif' ?></span></div></div>
       <div class="param-ligne"><div class="champ-param"><label for="modif-<?= $role ?>-prenom-<?= $id ?>">Prénom</label><input type="text" id="modif-<?= $role ?>-prenom-<?= $id ?>" name="prenom" value="<?= htmlspecialchars($utilisateur['prenom']) ?>" required /></div><div class="champ-param"><label for="modif-<?= $role ?>-nom-<?= $id ?>">Nom</label><input type="text" id="modif-<?= $role ?>-nom-<?= $id ?>" name="nom" value="<?= htmlspecialchars($utilisateur['nom']) ?>" required /></div></div>
       <div class="champ-param"><label for="modif-<?= $role ?>-email-<?= $id ?>">Email</label><input type="email" id="modif-<?= $role ?>-email-<?= $id ?>" name="email" value="<?= htmlspecialchars($utilisateur['email']) ?>" required /></div>
       <div class="champ-param"><label for="modif-<?= $role ?>-statut-<?= $id ?>">Statut</label><select id="modif-<?= $role ?>-statut-<?= $id ?>" name="statut"><option value="Actif" <?= $utilisateur['statut'] === 'Actif' ? 'selected' : '' ?>>Actif</option><option value="Inactif" <?= $utilisateur['statut'] === 'Inactif' ? 'selected' : '' ?>>Inactif</option></select></div>
@@ -117,7 +118,7 @@ $utilisateurs = array_merge(
         $accesActif = etatGestionActif($administrateur['etat']) && $administrateur['statut'] === 'Actif';
         $libelleAcces = $accesActif ? $administrateur['statut'] : 'Inactif';
       ?>
-        <tr><td><div class="avatar-nom"><span class="avatar"><?= htmlspecialchars($initiales) ?></span><strong><?= htmlspecialchars(trim($administrateur['prenom'] . ' ' . $administrateur['nom'])) ?></strong></div></td><td><?= htmlspecialchars($administrateur['email']) ?></td><td>Administrateur</td><td><span class="badge <?= $accesActif ? 'badge-validee' : 'badge-attente' ?>"><?= htmlspecialchars($libelleAcces) ?></span></td><td><?= $nombre ?></td><td><a class="btn-modifier" href="#modifier-administrateur-<?= $id ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i> Modifier</a></td></tr>
+        <tr><td><div class="avatar-nom"><span class="avatar"><?= htmlspecialchars($initiales) ?></span><strong><?= htmlspecialchars(trim($administrateur['prenom'] . ' ' . $administrateur['nom'])) ?></strong></div></td><td><?= htmlspecialchars($administrateur['email']) ?></td><td>Administrateur</td><td><span class="badge <?= $accesActif ? 'badge-validee' : 'badge-rejete' ?>"><?= htmlspecialchars($libelleAcces) ?></span></td><td><?= $nombre ?></td><td><a class="btn-modifier" href="#modifier-administrateur-<?= $id ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i> Modifier</a></td></tr>
       <?php endforeach; ?>
     <?php endif; ?>
   </table>

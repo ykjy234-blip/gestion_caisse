@@ -46,7 +46,7 @@ if ($caisseUnique) {
       <div class="info-ligne"><dt>Référence</dt><dd><?= htmlspecialchars($caisseUnique['reference']) ?></dd></div>
       <div class="info-ligne"><dt>Date de création</dt><dd><?= $caisseUnique['date_creation'] ? date('d/m/Y', strtotime($caisseUnique['date_creation'])) : '-' ?></dd></div>
       <div class="info-ligne"><dt>Caissier affilié</dt><dd><?= htmlspecialchars(trim(($_SESSION['prenom'] ?? '') . ' ' . ($_SESSION['nom'] ?? ''))) ?> (moi)</dd></div>
-      <div class="info-ligne"><dt>Statut</dt><dd><span class="badge <?= $caisseUniqueActive ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseUniqueActive ? 'Active' : 'Inactive' ?></span></dd></div>
+      <div class="info-ligne"><dt>Statut</dt><dd><span class="badge <?= $caisseUniqueActive ? 'badge-validee' : 'badge-caisse' ?>"><?= $caisseUniqueActive ? 'Active' : 'Inactive' ?></span></dd></div>
     </dl>
   </article>
 </section>
@@ -82,7 +82,7 @@ if ($caisseUnique) {
           <div class="modal-stat"><span class="modal-stat-label">Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resumeMulti['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div>
           <div class="modal-stat"><span class="modal-stat-label">Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resumeMulti['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div>
         </div>
-        <span class="badge <?= $supprimee ? 'badge-attente' : 'badge-validee' ?>"><?= $supprimee ? 'Inactive' : 'Active' ?></span>
+        <span class="badge <?= $supprimee ? 'badge-caisse' : 'badge-validee' ?>"><?= $supprimee ? 'Inactive' : 'Active' ?></span>
       </a>
     </article>
   <?php endforeach; ?>
