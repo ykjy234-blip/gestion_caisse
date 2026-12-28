@@ -7,7 +7,7 @@ $caissesActives = array_filter(
 );
 $resume = obtenirResumeCaissier($idCaissier);
 $solde = (float) $resume['total_entrees'] - (float) $resume['total_sorties'];
-$categories = obtenirCategoriesCaissier($idCaissier);
+$categories = obtenirCategoriesCaissier($idCaissier, true);
 $categoriesAffichees = array_slice($categories, 0, 5);
 $operationsRecentes = obtenirOperationsCaisseCaissier($idCaissier);
 $operationsRecentes = array_slice($operationsRecentes, 0, 10);

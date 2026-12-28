@@ -4,6 +4,7 @@ $caissesActives = array_filter($caisses, static fn($caisse) => etatGestionActif(
 $categoriesActives = obtenirCategoriesActivesCaissier();
 $nombreCaisses = count($caisses);
 $caisseUnique = $nombreCaisses === 1 ? $caisses[0] : null;
+$caisseUniqueActive = $caisseUnique ? etatGestionActif($caisseUnique['etat'] ?? null) : false;
 $resumeUnique = $caisseUnique ? obtenirResumeCaisse((int) $caisseUnique['id_caisse']) : null;
 $soldeUnique = $caisseUnique ? obtenirSoldeCaisse((int) $caisseUnique['id_caisse']) : 0;
 $mouvements = $caisseUnique ? obtenirOperationsCaisseCaissierFiltres((int) $_SESSION['id']) : [];
@@ -22,6 +23,9 @@ if ($caisseUnique) {
 <?php if ($nombreCaisses === 0): ?>
   <section class="carte-param"><p class="op">Aucune caisse ne vous est actuellement affiliée.</p></section>
 <?php elseif ($nombreCaisses === 1): ?>
+<?php if (!$caisseUniqueActive): ?>
+<p class="modal-info" role="status">Cette caisse est inactive. Son historique reste consultable, mais aucune nouvelle opération ne peut y être saisie.</p>
+<?php endif; ?>
 <section class="macaisse-grille">
   <article class="carte-caisse <?= (int) $resumeUnique['operations_en_attente'] > 0 ? 'caisse-en-attente' : '' ?>" aria-labelledby="titre-solde">
     <span class="notification-caisse <?= (int) $resumeUnique['operations_en_attente'] === 0 ? 'notification-caisse-vide' : '' ?>"><i class="fa-solid fa-bell" aria-hidden="true"></i> <?= (int) $resumeUnique['operations_en_attente'] ?></span>
@@ -42,7 +46,7 @@ if ($caisseUnique) {
       <div class="info-ligne"><dt>Référence</dt><dd><?= htmlspecialchars($caisseUnique['reference']) ?></dd></div>
       <div class="info-ligne"><dt>Date de création</dt><dd><?= $caisseUnique['date_creation'] ? date('d/m/Y', strtotime($caisseUnique['date_creation'])) : '-' ?></dd></div>
       <div class="info-ligne"><dt>Caissier affilié</dt><dd><?= htmlspecialchars(trim(($_SESSION['prenom'] ?? '') . ' ' . ($_SESSION['nom'] ?? ''))) ?> (moi)</dd></div>
-      <div class="info-ligne"><dt>Statut</dt><dd><span class="badge <?= ($caisseUnique['etat'] ?? '') === 'Activée' ? 'badge-validee' : 'badge-attente' ?>"><?= htmlspecialchars($caisseUnique['etat'] ?? 'Activée') ?></span></dd></div>
+      <div class="info-ligne"><dt>Statut</dt><dd><span class="badge <?= $caisseUniqueActive ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseUniqueActive ? 'Active' : 'Inactive' ?></span></dd></div>
     </dl>
   </article>
 </section>
@@ -65,7 +69,7 @@ if ($caisseUnique) {
     $idCaisseMulti = (int) $caisseMulti['id_caisse'];
     $resumeMulti = obtenirResumeCaisse($idCaisseMulti);
     $soldeMulti = obtenirSoldeCaisse($idCaisseMulti);
-    $supprimee = ($caisseMulti['etat'] ?? '') === 'Supprimée';
+    $supprimee = !etatGestionActif($caisseMulti['etat'] ?? null);
     $operationsEnAttente = (int) $resumeMulti['operations_en_attente'];
   ?>
     <article class="carte-caisse <?= $supprimee ? 'caisse-supprimee' : ($operationsEnAttente > 0 ? 'caisse-en-attente' : '') ?>">
@@ -78,7 +82,7 @@ if ($caisseUnique) {
           <div class="modal-stat"><span class="modal-stat-label">Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resumeMulti['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div>
           <div class="modal-stat"><span class="modal-stat-label">Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resumeMulti['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div>
         </div>
-        <span class="badge <?= $supprimee ? 'badge-attente' : 'badge-validee' ?>"><?= htmlspecialchars($caisseMulti['etat']) ?></span>
+        <span class="badge <?= $supprimee ? 'badge-attente' : 'badge-validee' ?>"><?= $supprimee ? 'Inactive' : 'Active' ?></span>
       </a>
     </article>
   <?php endforeach; ?>
@@ -93,6 +97,7 @@ if ($caisseUnique) {
 <div class="modal-fond" id="detail-caisse-<?= $idCaisseMulti ?>" role="dialog" aria-modal="true" aria-labelledby="titre-detail-caisse-<?= $idCaisseMulti ?>">
   <a class="modal-arriere" href="#fermer" aria-label="Fermer"></a>
   <section class="modal-carte modal-caisse-caissier modal-detail-caisse">
+    <?php if (!etatGestionActif($caisseMulti['etat'] ?? null)): ?><p class="modal-info" role="status">Cette caisse est inactive. Son historique reste consultable, mais aucune nouvelle opération ne peut y être saisie.</p><?php endif; ?>
     <div class="modal-entete"><div><h3 class="modal-titre" id="titre-detail-caisse-<?= $idCaisseMulti ?>"><?= htmlspecialchars($caisseMulti['nom']) ?></h3><p class="modal-sous-titre"><?= htmlspecialchars($caisseMulti['reference']) ?></p></div><a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a></div>
     <div class="modal-stats"><div class="modal-stat"><span class="modal-stat-label">Solde actuel</span><span class="modal-stat-valeur"><?= number_format((float) $soldeMulti, 0, ',', '&nbsp;') ?> FCFA</span></div><div class="modal-stat"><span class="modal-stat-label">Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resumeMulti['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div><div class="modal-stat"><span class="modal-stat-label">Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resumeMulti['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div></div>
     <div class="mouvements-defilement"><table class="table-mouvements"><tr><th>Référence</th><th>Motif</th><th>Auteur</th><th>Date</th><th>Montant</th><th>Statut</th></tr>

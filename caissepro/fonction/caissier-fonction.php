@@ -18,7 +18,7 @@ function verifierCsrfTokenCaissier($token) {
         && hash_equals($_SESSION['csrf_token'], $token);
 }
 
-// Retourne les caisses actives auxquelles le caissier est affilié.
+// Retourne toutes les caisses auxquelles le caissier est affilié, pour préserver l’accès à leur historique.
 function obtenirCaissesCaissier($idCaissier) {
     global $connexion;
     $req = $connexion->prepare(
@@ -26,7 +26,6 @@ function obtenirCaissesCaissier($idCaissier) {
          FROM caisse c
          INNER JOIN caisse_caissier cc ON cc.id_caisse = c.id_caisse
          WHERE cc.id_caissier = ?
-           " . conditionEtatGestion('c', 'actif') . "
          ORDER BY c.nom ASC"
     );
     $req->execute([(int) $idCaissier]);
@@ -78,12 +77,13 @@ function obtenirResumeCaissier($idCaissier) {
             COALESCE(SUM(CASE WHEN o.statut_de_validation = 'en attente' THEN 1 ELSE 0 END), 0) AS operations_en_attente,
             COALESCE(SUM(CASE WHEN o.statut_de_validation = 'en attente' THEN o.montant ELSE 0 END), 0) AS montant_en_attente
          FROM operation o
+         INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = o.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
          WHERE EXISTS (
              SELECT 1
              FROM caisse_caissier cc
              WHERE cc.id_caisse = o.id_caisse AND cc.id_caissier = ?
-         )"
+         )" . conditionEtatGestion('caisse_operation', 'actif')
     );
     $req->execute([(int) $idCaissier]);
     $resume = $req->fetch(PDO::FETCH_ASSOC) ?: [
@@ -322,11 +322,18 @@ function obtenirResumeCaissierCaisse($idCaissier) {
     ];
 }
 
-function obtenirCategoriesCaissier($idCaissier) {
+function obtenirCategoriesCaissier($idCaissier, $caissesActivesUniquement = false) {
     global $connexion;
     if (!obtenirCaissesCaissier($idCaissier)) {
         return [];
     }
+    $filtreCaisses = $caissesActivesUniquement
+        ? " AND EXISTS (
+              SELECT 1 FROM caisse caisse_affiliee
+              WHERE caisse_affiliee.id_caisse = cc.id_caisse"
+            . conditionEtatGestion('caisse_affiliee', 'actif') . "
+          )"
+        : '';
     $req = $connexion->prepare(
         "SELECT c.id_categorie, c.libelle, c.type_flux, c.etat,
                 COUNT(o.id_operation) AS nombre_operations,
@@ -343,7 +350,7 @@ function obtenirCategoriesCaissier($idCaissier) {
              AND o.id_caisse IN (
                  SELECT cc.id_caisse
                  FROM caisse_caissier cc
-                 WHERE cc.id_caissier = ?
+                 WHERE cc.id_caissier = ?" . $filtreCaisses . "
              )
          WHERE 1 = 1" . conditionEtatGestion('c', 'actif') . "
          GROUP BY c.id_categorie, c.libelle, c.type_flux, c.etat
@@ -391,6 +398,7 @@ function obtenirFluxSeptJoursCaissier($idCaissier) {
                 SUM(CASE WHEN COALESCE(o.type_flux, cat.type_flux) = 'entree' THEN o.montant ELSE 0 END) AS entrees,
                 SUM(CASE WHEN COALESCE(o.type_flux, cat.type_flux) = 'sortie' THEN o.montant ELSE 0 END) AS sorties
          FROM operation o
+         INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = o.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
          WHERE o.id_caisse IN (
                SELECT cc.id_caisse
@@ -398,6 +406,7 @@ function obtenirFluxSeptJoursCaissier($idCaissier) {
                WHERE cc.id_caissier = ?
            )
            AND o.statut_de_validation = 'valider'
+           " . conditionEtatGestion('caisse_operation', 'actif') . "
            AND o.date_heure >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
          GROUP BY DATE(o.date_heure)"
     );

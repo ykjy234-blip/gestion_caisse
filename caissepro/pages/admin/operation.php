@@ -44,13 +44,13 @@ unset($_SESSION['admin_operation_form']);
       <select name="caisse" id="filtre-caisse" class="recherche-motif">
         <option value="">Toutes les caisses</option>
         <?php foreach ($caisses as $caisse): ?>
-          <option value="<?= (int) $caisse['id_caisse'] ?>" <?= (string) $idCaisseFiltre === (string) $caisse['id_caisse'] ? 'selected' : '' ?>><?= htmlspecialchars($caisse['nom']) ?></option>
+          <option value="<?= (int) $caisse['id_caisse'] ?>" <?= (string) $idCaisseFiltre === (string) $caisse['id_caisse'] ? 'selected' : '' ?>><?= htmlspecialchars($caisse['nom']) ?><?= etatGestionActif($caisse['etat'] ?? null) ? '' : ' · Inactive' ?></option>
         <?php endforeach; ?>
       </select>
       <select name="categorie" id="filtre-categorie" class="recherche-motif">
         <option value="">Toutes les catégories</option>
         <?php foreach ($categories as $categorie): ?>
-          <option value="<?= (int) $categorie['id_categorie'] ?>" <?= (string) $idCategorieFiltre === (string) $categorie['id_categorie'] ? 'selected' : '' ?>><?= htmlspecialchars($categorie['libelle']) ?></option>
+          <option value="<?= (int) $categorie['id_categorie'] ?>" <?= (string) $idCategorieFiltre === (string) $categorie['id_categorie'] ? 'selected' : '' ?>><?= htmlspecialchars($categorie['libelle']) ?><?= etatGestionActif($categorie['etat'] ?? null) ? '' : ' · Inactive' ?></option>
         <?php endforeach; ?>
       </select>
       <select name="statut" id="filtre-statut" class="recherche-motif">

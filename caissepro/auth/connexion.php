@@ -154,6 +154,12 @@ if (isset($_SESSION['session_expired_message'])) {
     $erreur_msg = $_SESSION['session_expired_message'];
     unset($_SESSION['session_expired_message']);
 }
+if (isset($_SESSION['message_erreur'])) {
+    if (!isset($erreur_msg)) {
+        $erreur_msg = $_SESSION['message_erreur'];
+    }
+    unset($_SESSION['message_erreur']);
+}
 
 // Redirige immédiatement les utilisateurs déjà authentifiés vers leur tableau de bord.
 if (isset($_SESSION['auth']) && $_SESSION['auth'] === true) {
@@ -274,7 +280,7 @@ if (isset($_POST['valider'])) {
 
                 } else {
                     enregistrerEchecConnexion($user_email, $ipConnexion);
-                    $erreur_msg = 'Email ou mot de passe incorrect.';
+                    $erreur_msg = 'Votre compte est inactif. Veuillez contacter votre administrateur.';
                 }
 
             } else {

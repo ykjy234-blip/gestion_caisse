@@ -127,8 +127,10 @@ function obtenirResumeResponsable($idResponsable) {
             ((SELECT COUNT(*)
               FROM operation ord
               INNER JOIN caisse_responsable crr ON crr.id_caisse = ord.id_caisse
+              INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = ord.id_caisse
               WHERE crr.id_responsable = ?
                 AND ord.statut_de_validation = 'en attente'
+                " . conditionEtatGestion('caisse_operation', 'actif') . "
                 AND NOT EXISTS (
                     SELECT 1 FROM transfert_caisse tr
                     WHERE tr.id_operation_sortie = ord.id_operation
@@ -139,12 +141,15 @@ function obtenirResumeResponsable($idResponsable) {
                 FROM transfert_caisse tr
                 INNER JOIN operation os ON os.id_operation = tr.id_operation_sortie
                 INNER JOIN caisse_responsable crr ON crr.id_caisse = os.id_caisse
+                INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = os.id_caisse
                 WHERE crr.id_responsable = ?
-                  AND os.statut_de_validation = 'en attente')) AS en_attente
+                  AND os.statut_de_validation = 'en attente'"
+                . conditionEtatGestion('caisse_operation', 'actif') . ")) AS en_attente
          FROM caisse_responsable cr
+         INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = cr.id_caisse
          INNER JOIN operation o ON o.id_caisse = cr.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
-         WHERE cr.id_responsable = ?"
+         WHERE cr.id_responsable = ?" . conditionEtatGestion('caisse_operation', 'actif')
     );
     $req->execute([(int) $idResponsable, (int) $idResponsable, (int) $idResponsable]);
     return $req->fetch(PDO::FETCH_ASSOC) ?: ['entrees' => 0, 'sorties' => 0, 'en_attente' => 0];
@@ -395,8 +400,15 @@ function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $
     return $req->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function obtenirCategoriesResponsable($idResponsable, $filtreEtat = 'tous') {
+function obtenirCategoriesResponsable($idResponsable, $filtreEtat = 'tous', $caissesActivesUniquement = false) {
     global $connexion;
+    $filtreCaissesActives = $caissesActivesUniquement
+        ? " AND EXISTS (
+              SELECT 1 FROM caisse caisse_associee
+              WHERE caisse_associee.id_caisse = cr.id_caisse"
+            . conditionEtatGestion('caisse_associee', 'actif') . "
+          )"
+        : '';
     $req = $connexion->prepare(
         "SELECT c.id_categorie, c.libelle, c.type_flux, c.etat,
                 COUNT(o.id_operation) AS nombre_operations,
@@ -411,7 +423,9 @@ function obtenirCategoriesResponsable($idResponsable, $filtreEtat = 'tous') {
          FROM categorie c
          LEFT JOIN operation o ON o.id_categorie = c.id_categorie
              AND o.id_caisse IN (
-                 SELECT id_caisse FROM caisse_responsable WHERE id_responsable = ?
+                 SELECT cr.id_caisse
+                 FROM caisse_responsable cr
+                 WHERE cr.id_responsable = ?" . $filtreCaissesActives . "
              )
          WHERE 1 = 1" . conditionEtatGestion('c', $filtreEtat) . "
          GROUP BY c.id_categorie, c.libelle, c.type_flux, c.etat
@@ -616,9 +630,11 @@ function obtenirFluxSeptJoursResponsable($idResponsable) {
                 SUM(CASE WHEN COALESCE(o.type_flux, cat.type_flux) = 'sortie' THEN o.montant ELSE 0 END) AS sorties
          FROM caisse_responsable cr
          INNER JOIN operation o ON o.id_caisse = cr.id_caisse
+         INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = cr.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
          WHERE cr.id_responsable = ?
            AND o.statut_de_validation = 'valider'
+           " . conditionEtatGestion('caisse_operation', 'actif') . "
            AND o.date_heure >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
          GROUP BY DATE(o.date_heure)"
     );

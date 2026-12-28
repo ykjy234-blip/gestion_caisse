@@ -4,7 +4,7 @@ $totalEntrees = obtenirTotalMontantEntree();
 $totalSorties = obtenirTotalMontantSortie();
 $nombreAttente = obtenirNombreOperationsEnAttente();
 $soldeTotal = obtenirSoldeTotal();
-$categories = obtenirCategories('actif');
+$categories = obtenirCategories('actif', true);
 $caisses = obtenirCaisses('actif');
 $caissesAvecActivite = [];
 foreach ($caisses as $ordre => $caisse) {
@@ -31,7 +31,7 @@ usort($categories, static function ($categorieA, $categorieB) {
 $categoriesAffichees = array_slice($categories, 0, 5);
 $montantAttente = 0;
 // Calcule le montant total actuellement en attente de validation.
-foreach (obtenirOperationsEnAttente() as $operationAttente) {
+foreach (obtenirOperationsEnAttente(true) as $operationAttente) {
     $montantAttente += (int) $operationAttente['montant'];
 }
 $totalOperationsCategorie = array_sum(array_map(fn($categorie) => (int) $categorie['nombre_operations'], $categories));

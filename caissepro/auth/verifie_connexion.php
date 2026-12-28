@@ -80,10 +80,10 @@ if (!$utilisateurConnecte
     if ($requeteAjaxTransfert) {
         http_response_code(403);
         header('Content-Type: application/json; charset=utf-8');
-        echo json_encode(['success' => false, 'message' => 'Votre compte a été désactivé. Veuillez contacter un administrateur.'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['success' => false, 'message' => 'Votre compte est inactif. Veuillez contacter votre administrateur.'], JSON_UNESCAPED_UNICODE);
         exit;
     }
-    $_SESSION['message_erreur'] = 'Votre compte a été désactivé. Veuillez contacter un administrateur.';
+    $_SESSION['message_erreur'] = 'Votre compte est inactif. Veuillez contacter votre administrateur.';
     header('Location: ' . caisseproRootUrl());
     exit;
 }

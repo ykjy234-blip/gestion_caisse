@@ -45,9 +45,10 @@ function obtenirTotalMontantEntree() {
 
     $query = "SELECT SUM(o.montant) AS total_montant
               FROM operation o
+              INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = o.id_caisse
               LEFT JOIN categorie c ON o.id_categorie = c.id_categorie
               WHERE COALESCE(o.type_flux, c.type_flux) = 'entree'
-              AND o.statut_de_validation = 'valider'";
+              AND o.statut_de_validation = 'valider'" . conditionEtatGestion('caisse_operation', 'actif');
 
     $req = $connexion->prepare($query);
     $req->execute();
@@ -62,9 +63,10 @@ function obtenirTotalMontantSortie() {
 
     $query = "SELECT SUM(o.montant) AS total_montant
               FROM operation o
+              INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = o.id_caisse
               LEFT JOIN categorie c ON o.id_categorie = c.id_categorie
               WHERE COALESCE(o.type_flux, c.type_flux) = 'sortie'
-              AND o.statut_de_validation = 'valider'";
+              AND o.statut_de_validation = 'valider'" . conditionEtatGestion('caisse_operation', 'actif');
 
     $req = $connexion->prepare($query);
     $req->execute();
@@ -80,8 +82,10 @@ function obtenirNombreOperationsEnAttente() {
     $req = $connexion->prepare(
         "SELECT COUNT(*)
          FROM operation o
+         INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = o.id_caisse
          WHERE o.statut_de_validation = 'en attente'
            AND " . conditionOperationEnAttenteAValider('o')
+            . conditionEtatGestion('caisse_operation', 'actif')
     );
     $req->execute();
     return (int) $req->fetchColumn();
@@ -249,9 +253,16 @@ function obtenirCaisseParId($idCaisse) {
 }
 
 // Cette fonction récupère toutes les catégories avec les compteurs par statut et les montants validés.
-function obtenirCategories($filtreEtat = 'tous') {
+function obtenirCategories($filtreEtat = 'tous', $caissesActivesUniquement = false) {
     global $connexion;
 
+    $filtreCaisse = $caissesActivesUniquement
+        ? " AND EXISTS (
+              SELECT 1 FROM caisse caisse_operation
+              WHERE caisse_operation.id_caisse = o.id_caisse"
+            . conditionEtatGestion('caisse_operation', 'actif') . "
+          )"
+        : '';
     $query = "SELECT c.id_categorie,
                      c.libelle,
                      c.type_flux,
@@ -267,7 +278,7 @@ function obtenirCategories($filtreEtat = 'tous') {
                      END), 0) AS total_montant
               FROM categorie c
               LEFT JOIN operation o
-                  ON o.id_categorie = c.id_categorie
+                  ON o.id_categorie = c.id_categorie" . $filtreCaisse . "
               WHERE 1 = 1" . conditionEtatGestion('c', $filtreEtat) . "
               GROUP BY c.id_categorie, c.libelle, c.type_flux, c.etat
               ORDER BY c.libelle ASC";
@@ -505,9 +516,12 @@ function formaterValidateurOperation($validateur) {
 }
 
 // Cette fonction récupère les opérations en attente de validation avec leurs informations liées.
-function obtenirOperationsEnAttente() {
+function obtenirOperationsEnAttente($caissesActivesUniquement = false) {
     global $connexion;
 
+    $filtreCaisse = $caissesActivesUniquement
+        ? conditionEtatGestion('ca', 'actif')
+        : '';
     $query = "SELECT o.*,
                      ca.nom AS caisse,
                      COALESCE(cat.libelle, CASE o.type_flux
@@ -522,6 +536,7 @@ function obtenirOperationsEnAttente() {
               LEFT JOIN caissier cai ON o.id_caissier = cai.id_caissier
               WHERE o.statut_de_validation = 'en attente'
                 AND " . conditionOperationEnAttenteAValider('o') . "
+                " . $filtreCaisse . "
               ORDER BY o.date_heure DESC";
 
     $req = $connexion->prepare($query);
@@ -1342,6 +1357,11 @@ function supprimerElementSansOperations($type, $id) {
             throw new RuntimeException('Élément introuvable.');
         }
 
+        if (in_array($type, ['caisse', 'categorie'], true)
+            && !etatGestionActif($existant['etat'])) {
+            throw new RuntimeException('Un élément inactif ne peut pas être supprimé.');
+        }
+
         if ($type === 'administrateur') {
             if ($id === (int) ($_SESSION['id'] ?? 0)) {
                 throw new RuntimeException('Vous ne pouvez pas supprimer votre propre compte administrateur.');
@@ -1820,10 +1840,10 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
         $req->execute($caissesAVerrouiller);
         $caissesVerrouillees = array_map('intval', $req->fetchAll(PDO::FETCH_COLUMN));
         if (!in_array($idCaisse, $caissesVerrouillees, true)) {
-            throw new InvalidArgumentException('La caisse sélectionnée n’existe pas ou a été supprimée.');
+            throw new InvalidArgumentException('La caisse sélectionnée n’existe pas ou est inactive.');
         }
         if ($idCaisseSource !== null && !in_array($idCaisseSource, $caissesVerrouillees, true)) {
-            throw new InvalidArgumentException('La caisse source sélectionnée n’existe pas ou a été supprimée.');
+            throw new InvalidArgumentException('La caisse source sélectionnée n’existe pas ou est inactive.');
         }
 
         $req = $connexion->prepare(
@@ -1834,7 +1854,7 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
         $req->execute([$idCategorie]);
         $typeFlux = $req->fetchColumn();
         if ($typeFlux === false) {
-            throw new InvalidArgumentException('La catégorie sélectionnée n’existe pas.');
+            throw new InvalidArgumentException('La catégorie sélectionnée n’existe pas ou est inactive.');
         }
 
         $soldeCaisse = (float) obtenirSoldeCaisse($idCaisse);
@@ -2570,8 +2590,10 @@ function obtenirFluxSeptDerniersJours() {
                 SUM(CASE WHEN COALESCE(o.type_flux, cat.type_flux) = 'entree' AND o.statut_de_validation = 'valider' THEN o.montant ELSE 0 END) AS entrees,
                 SUM(CASE WHEN COALESCE(o.type_flux, cat.type_flux) = 'sortie' AND o.statut_de_validation = 'valider' THEN o.montant ELSE 0 END) AS sorties
          FROM operation o
+         INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = o.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
-         WHERE o.date_heure >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+         WHERE o.date_heure >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)"
+         . conditionEtatGestion('caisse_operation', 'actif') . "
          GROUP BY DATE(o.date_heure)
          ORDER BY jour ASC"
     );
@@ -2659,6 +2681,7 @@ function supprimerAffiliationCaisse($role, $idCaisse, $idUtilisateur) {
         throw new InvalidArgumentException('Rôle d’affiliation invalide.');
     }
 
+    verifierCaisseActive($idCaisse);
     $table = $tables[$role]['table'];
     $colonne = $tables[$role]['colonne'];
     $req = $connexion->prepare("DELETE FROM `$table` WHERE id_caisse = ? AND `$colonne` = ?");

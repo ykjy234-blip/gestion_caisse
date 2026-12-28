@@ -1,5 +1,5 @@
 <?php
-$categories = obtenirCategoriesResponsable((int) $_SESSION['id'], 'actif');
+$categories = obtenirCategoriesResponsable((int) $_SESSION['id'], 'tous');
 $donneesFormulaire = $_SESSION['responsable_categorie_form'] ?? [];
 unset($_SESSION['responsable_categorie_form']);
 ?>
@@ -8,18 +8,19 @@ unset($_SESSION['responsable_categorie_form']);
   <div class="stat liste-categories">
     <div class="table-categories-wrapper">
     <table class="table-categories">
-      <tr><th>Libellé</th><th>Type de flux</th><th>Validées</th><th>En attente</th><th>Rejetées</th><th class="col-total">Total validé</th><th>Actions</th></tr>
+      <tr><th>Libellé</th><th>Type de flux</th><th>État</th><th>Validées</th><th>En attente</th><th>Rejetées</th><th class="col-total">Total validé</th><th>Actions</th></tr>
       <?php if (!$categories): ?>
-        <tr><td colspan="7" class="libelle-cat">Aucune catégorie disponible.</td></tr>
-      <?php else: foreach ($categories as $categorie): ?>
+        <tr><td colspan="8" class="libelle-cat">Aucune catégorie disponible.</td></tr>
+      <?php else: foreach ($categories as $categorie): $categorieActive = etatGestionActif($categorie['etat']); ?>
         <tr>
           <td data-label="Libellé" class="libelle-cat"><i class="fa-solid fa-tag" aria-hidden="true"></i> <?= htmlspecialchars($categorie['libelle']) ?></td>
           <td data-label="Type de flux"><span class="badge <?= $categorie['type_flux'] === 'entree' ? 'badge-entree' : 'badge-sortie' ?>"><i class="fa-solid <?= $categorie['type_flux'] === 'entree' ? 'fa-arrow-down' : 'fa-arrow-up' ?>" aria-hidden="true"></i> <?= $categorie['type_flux'] === 'entree' ? 'Entrée' : 'Sortie' ?></span></td>
+          <td data-label="État"><span class="badge <?= $categorieActive ? 'badge-validee' : 'badge-attente' ?>"><?= $categorieActive ? 'Active' : 'Inactive' ?></span></td>
           <td data-label="Validées"><?= (int) $categorie['nombre_operations_validees'] ?></td>
           <td data-label="En attente"><?= (int) $categorie['nombre_operations_en_attente'] ?></td>
           <td data-label="Rejetées"><?= (int) $categorie['nombre_operations_rejetees'] ?></td>
           <td data-label="Total validé" class="col-total montant-total <?= $categorie['type_flux'] === 'entree' ? 'valeur-entree' : 'valeur-sortie' ?>"><?= number_format((float) $categorie['total_montant'], 0, ',', '&nbsp;') ?> FCFA</td>
-          <td data-label="Actions"><a class="btn-modifier" href="#modifier-categorie-<?= (int) $categorie['id_categorie'] ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i> Modifier</a></td>
+          <td data-label="Actions"><a class="btn-modifier" href="#modifier-categorie-<?= (int) $categorie['id_categorie'] ?>"><i class="fa-solid <?= $categorieActive ? 'fa-pen' : 'fa-eye' ?>" aria-hidden="true"></i> <?= $categorieActive ? 'Modifier' : 'Consulter' ?></a></td>
         </tr>
       <?php endforeach; endif; ?>
     </table>
@@ -38,11 +39,12 @@ unset($_SESSION['responsable_categorie_form']);
 </section>
 <?php foreach ($categories as $categorie):
   $categorieDetail = obtenirCategorieResponsableParId((int) $categorie['id_categorie'], (int) $_SESSION['id']);
+  $categorieActive = etatGestionActif($categorie['etat']);
 ?>
 <div class="modal-fond" id="modifier-categorie-<?= (int) $categorie['id_categorie'] ?>" role="dialog" aria-modal="true" aria-labelledby="titre-modif-cat-<?= (int) $categorie['id_categorie'] ?>">
   <a class="modal-arriere" href="#" aria-label="Fermer"></a>
   <div class="modal-carte">
-    <div class="modal-entete"><div><h2 class="modal-titre" id="titre-modif-cat-<?= (int) $categorie['id_categorie'] ?>"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> Modifier la catégorie</h2><p class="modal-sous-titre"><?= htmlspecialchars($categorie['libelle']) ?></p></div><a class="modal-fermer" href="#" aria-label="Fermer">&times;</a></div>
+    <div class="modal-entete"><div><h2 class="modal-titre" id="titre-modif-cat-<?= (int) $categorie['id_categorie'] ?>"><i class="fa-solid fa-pen-to-square" aria-hidden="true"></i> <?= $categorieActive ? 'Modifier la catégorie' : 'Consulter la catégorie' ?></h2><p class="modal-sous-titre"><?= htmlspecialchars($categorie['libelle']) ?> · <?= $categorieActive ? 'Active' : 'Inactive' ?></p></div><a class="modal-fermer" href="#" aria-label="Fermer">&times;</a></div>
     <div class="modal-stats modal-stats-4">
       <div class="modal-stat"><span class="modal-stat-label">Validées</span><span class="modal-stat-valeur"><?= (int) $categorieDetail['nombre_operations_validees'] ?></span></div>
       <div class="modal-stat"><span class="modal-stat-label">En attente</span><span class="modal-stat-valeur"><?= (int) $categorieDetail['nombre_operations_en_attente'] ?></span></div>
@@ -53,9 +55,9 @@ unset($_SESSION['responsable_categorie_form']);
       <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
       <input type="hidden" name="action" value="modifier_categorie">
       <input type="hidden" name="id_categorie" value="<?= (int) $categorie['id_categorie'] ?>">
-      <div class="champ-param"><label for="modif-cat-libelle-<?= (int) $categorie['id_categorie'] ?>">Libellé</label><input type="text" id="modif-cat-libelle-<?= (int) $categorie['id_categorie'] ?>" name="libelle" value="<?= htmlspecialchars($categorie['libelle']) ?>" required></div>
-      <div class="champ-param"><label for="modif-cat-flux-<?= (int) $categorie['id_categorie'] ?>">Type de flux</label><select id="modif-cat-flux-<?= (int) $categorie['id_categorie'] ?>" name="type_flux"><option value="entree" <?= $categorie['type_flux'] === 'entree' ? 'selected' : '' ?>>Entrée</option><option value="sortie" <?= $categorie['type_flux'] === 'sortie' ? 'selected' : '' ?>>Sortie</option></select></div>
-      <div class="modal-pied"><a class="btn-modifier" href="#">Annuler</a><button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button></div>
+      <div class="champ-param"><label for="modif-cat-libelle-<?= (int) $categorie['id_categorie'] ?>">Libellé</label><input type="text" id="modif-cat-libelle-<?= (int) $categorie['id_categorie'] ?>" name="libelle" value="<?= htmlspecialchars($categorie['libelle']) ?>" required <?= $categorieActive ? '' : 'readonly' ?>></div>
+      <div class="champ-param"><label for="modif-cat-flux-<?= (int) $categorie['id_categorie'] ?>">Type de flux</label><select id="modif-cat-flux-<?= (int) $categorie['id_categorie'] ?>" name="type_flux" <?= $categorieActive ? '' : 'disabled' ?>><option value="entree" <?= $categorie['type_flux'] === 'entree' ? 'selected' : '' ?>>Entrée</option><option value="sortie" <?= $categorie['type_flux'] === 'sortie' ? 'selected' : '' ?>>Sortie</option></select></div>
+      <div class="modal-pied"><a class="btn-modifier" href="#">Fermer</a><?php if ($categorieActive): ?><button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button><?php endif; ?></div>
     </form>
   </div>
 </div>

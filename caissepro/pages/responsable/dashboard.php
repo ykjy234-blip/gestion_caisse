@@ -4,7 +4,10 @@ $idResponsable = (int) $_SESSION['id'];
 $resume = obtenirResumeResponsable($idResponsable);
 $caisses = obtenirCaissesResponsable($idResponsable);
 $caissesActives = array_filter($caisses, static fn($caisse) => etatGestionActif($caisse['etat'] ?? null));
-$caissiers = rechercherCaissiersResponsable($idResponsable);
+$caissiers = array_values(array_filter(
+    rechercherCaissiersResponsable($idResponsable),
+    static fn($caissier) => etatGestionActif($caissier['etat_caisse'] ?? null)
+));
 $volumesValidesParCaisse = [];
 $caissiersAvecActivite = [];
 foreach ($caissiers as $ordre => $caissier) {
@@ -25,7 +28,7 @@ usort($caissiersAvecActivite, static function ($caissierA, $caissierB) {
     return $comparaison !== 0 ? $comparaison : $caissierA['ordre'] <=> $caissierB['ordre'];
 });
 $caissiersAffiches = array_slice($caissiersAvecActivite, 0, 2);
-$categories = obtenirCategoriesResponsable($idResponsable, 'actif');
+$categories = obtenirCategoriesResponsable($idResponsable, 'actif', true);
 $peutCreerOperation = $caissesActives && $categories;
 $operationsRecentes = obtenirOperationsResponsable($idResponsable);
 $operationsRecentes = array_slice($operationsRecentes, 0, 10);
@@ -35,6 +38,9 @@ $soldeTotal = 0;
 $montantAttente = 0;
 $caissesSoldeNegatif = [];
 foreach ($caisses as $caisse) {
+    if (!etatGestionActif($caisse['etat'] ?? null)) {
+        continue;
+    }
     $solde = obtenirSoldeCaisse((int) $caisse['id_caisse']);
     $soldeTotal += (float) $solde;
     if ($solde < 0) {
@@ -117,7 +123,7 @@ $totalOperationsCategorie = array_sum(array_map(static fn($categorie) => (int) $
           <a class="caisse-items caisse-tuile <?= (int) $resumeCaissier['nombre_attente'] > 0 ? 'caisse-en-attente' : '' ?> lien-caisse-dashboard" href="index.php?page=mescaissiers#detail-caissier-<?= (int) $caissier['id_caissier'] ?>-<?= (int) $caissier['id_caisse'] ?>">
             <?php if ((int) $preferencesResponsable['notif_attente'] === 1 && (int) $resumeCaissier['nombre_attente'] > 0): ?><span class="notification-caisse"><i class="fa-solid fa-bell" aria-hidden="true"></i> <?= (int) $resumeCaissier['nombre_attente'] ?></span><?php endif; ?>
             <div class="avatar-nom"><span class="avatar"><?= htmlspecialchars($initiales) ?></span><div class="caissier-infos"><strong><?= htmlspecialchars(trim($caissier['prenom'] . ' ' . $caissier['nom'])) ?></strong><span class="caisse-code"><i class="fa-solid fa-cash-register" aria-hidden="true"></i> <?= htmlspecialchars($caissier['caisse']) ?></span></div></div>
-            <?php if (!etatGestionActif($caissier['etat_caisse'] ?? null)): ?><span class="badge badge-attente">Caisse supprimée</span><?php elseif (!$caissierActif): ?><span class="badge badge-rejete">Caissier inactif</span><?php else: ?><span class="badge badge-validee">Actif</span><?php endif; ?>
+            <?php if (!etatGestionActif($caissier['etat_caisse'] ?? null)): ?><span class="badge badge-attente">Caisse inactive</span><?php elseif (!$caissierActif): ?><span class="badge badge-rejete">Caissier inactif</span><?php else: ?><span class="badge badge-validee">Actif</span><?php endif; ?>
             <p class="info-valeur"><?= number_format((float) $resumeCaissier['entrees'] - (float) $resumeCaissier['sorties'], 0, ',', '&nbsp;') ?> FCFA</p>
             <?php if ((int) $preferencesResponsable['notif_attente'] === 1 && (int) $resumeCaissier['nombre_attente'] > 0): ?><span class="badge badge-attente"><?= (int) $resumeCaissier['nombre_attente'] ?> opération en attente</span><?php endif; ?>
           </a>
@@ -139,7 +145,7 @@ $totalOperationsCategorie = array_sum(array_map(static fn($categorie) => (int) $
           <div class="info-ligne"><dt>Entrées</dt><dd class="valeur-entree"><?= number_format((float) $resumeCaissePersonnelle['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</dd></div>
           <div class="info-ligne"><dt>Sorties</dt><dd class="valeur-sortie"><?= number_format((float) $resumeCaissePersonnelle['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</dd></div>
           <div class="info-ligne"><dt>En attente</dt><dd class="valeur-attente"><?= (int) $resumeCaissePersonnelle['operations_en_attente'] ?> · <?= number_format((float) $resumeCaissePersonnelle['montant_en_attente'], 0, ',', '&nbsp;') ?> FCFA</dd></div>
-          <div class="info-ligne"><dt>État</dt><dd><span class="badge <?= $caissePersonnelleActive ? 'badge-validee' : 'badge-attente' ?>"><?= $caissePersonnelleActive ? 'Active' : 'Supprimée' ?></span></dd></div>
+          <div class="info-ligne"><dt>État</dt><dd><span class="badge <?= $caissePersonnelleActive ? 'badge-validee' : 'badge-attente' ?>"><?= $caissePersonnelleActive ? 'Active' : 'Inactive' ?></span></dd></div>
         </dl>
       </a>
     <?php endforeach; ?>

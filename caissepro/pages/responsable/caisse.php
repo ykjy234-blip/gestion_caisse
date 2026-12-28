@@ -51,7 +51,7 @@ $nombreCaisses = count($caissesPersonnelles);
       <div class="info-ligne"><dt>Référence</dt><dd><?= htmlspecialchars($caisse['reference']) ?></dd></div>
       <div class="info-ligne"><dt>Date de création</dt><dd><?= htmlspecialchars(formaterDateResponsable($caisse['date_creation'], $preferencesResponsable['format_date'])) ?></dd></div>
       <div class="info-ligne"><dt>Responsable</dt><dd><?= htmlspecialchars(trim(($_SESSION['prenom'] ?? '') . ' ' . ($_SESSION['nom'] ?? ''))) ?> (moi)</dd></div>
-      <div class="info-ligne"><dt>État</dt><dd><span class="badge <?= $caisseActive ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseActive ? 'Active' : 'Supprimée' ?></span></dd></div>
+      <div class="info-ligne"><dt>État</dt><dd><span class="badge <?= $caisseActive ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseActive ? 'Active' : 'Inactive' ?></span></dd></div>
     </dl>
   </article>
 </section>
@@ -89,7 +89,7 @@ $nombreCaisses = count($caissesPersonnelles);
           <div class="modal-stat"><span class="modal-stat-label">Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resumeMulti['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div>
           <div class="modal-stat"><span class="modal-stat-label">Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resumeMulti['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div>
         </div>
-        <span class="badge <?= $caisseMultiActive ? 'badge-validee' : 'badge-attente' ?>"><?= htmlspecialchars($caisseMulti['etat'] ?? ($caisseMultiActive ? 'Active' : 'Désactivée')) ?></span>
+        <span class="badge <?= $caisseMultiActive ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseMultiActive ? 'Active' : 'Inactive' ?></span>
       </a>
     </article>
   <?php endforeach; ?>
@@ -112,7 +112,7 @@ $nombreCaisses = count($caissesPersonnelles);
 <div class="modal-fond" id="detail-caisse-<?= $idCaisseMulti ?>" role="dialog" aria-modal="true" aria-labelledby="titre-detail-caisse-<?= $idCaisseMulti ?>">
   <a class="modal-arriere" href="#fermer" aria-label="Fermer"></a>
   <section class="modal-carte modal-detail-caisse" aria-label="Détail de la caisse">
-    <?php if (!$caisseMultiActive): ?><p class="modal-info" role="status">Cette caisse a été désactivée par un administrateur. Son historique reste consultable, mais aucune nouvelle opération ne peut y être saisie.</p><?php endif; ?>
+    <?php if (!$caisseMultiActive): ?><p class="modal-info" role="status">Cette caisse est inactive. Son historique reste consultable, mais aucune nouvelle opération ne peut y être saisie.</p><?php endif; ?>
     <div class="modal-entete">
       <div><h3 class="modal-titre" id="titre-detail-caisse-<?= $idCaisseMulti ?>"><?= htmlspecialchars($caisseMulti['nom']) ?></h3><p class="modal-sous-titre"><?= htmlspecialchars($caisseMulti['reference']) ?></p></div>
       <a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a>

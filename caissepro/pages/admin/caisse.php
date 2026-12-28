@@ -37,7 +37,7 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
           <?php if ((int) $resume['operations_en_attente'] > 0): ?><span class="notification-caisse"><i class="fa-solid fa-bell" aria-hidden="true"></i> <?= (int) $resume['operations_en_attente'] ?></span><?php endif; ?>
           <h3 class="caisse-nom"><i class="fa-solid fa-wallet" aria-hidden="true"></i> <?= htmlspecialchars($caisse['nom']) ?></h3>
           <p class="caisse-code"><?= htmlspecialchars($caisse['reference']) ?></p>
-          <span class="badge <?= $caisseActif ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseActif ? 'Active' : 'Supprimée' ?></span>
+          <span class="badge <?= $caisseActif ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseActif ? 'Active' : 'Inactive' ?></span>
           <p class="caisse-solde"><?= number_format((float) $solde, 0, ',', '&nbsp;') ?> FCFA</p>
           <p class="caisse-meta"><?= (int) $resume['nombre_operations'] ?> opération(s) · <?= (int) $resume['operations_en_attente'] ?> en attente</p>
           <p class="caisse-meta"><?= $caisse['date_creation'] ? 'Créée le ' . date('d/m/Y', strtotime($caisse['date_creation'])) : '' ?><?= $caisse['administrateur'] ? ' par ' . htmlspecialchars($caisse['administrateur']) : '' ?></p>
@@ -54,16 +54,7 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
               <input type="hidden" name="id_caisse" value="<?= $idCaisse ?>">
               <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Réactiver</button>
             </form>
-            <?php if ((int) $resume['nombre_operations'] === 0): ?>
-              <form method="post" action="">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfToken()) ?>">
-                <input type="hidden" name="action" value="supprimer_caisse">
-                <input type="hidden" name="id_caisse" value="<?= $idCaisse ?>">
-                <button type="submit" class="btn-supprimer"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Supprimer</button>
-              </form>
-            <?php else: ?>
-              <p class="modal-note">Cet élément est associé à une ou plusieurs opérations. Vous pouvez uniquement le désactiver.</p>
-            <?php endif; ?>
+            <p class="modal-note">Cette caisse inactive est conservée avec ses informations, ses affiliations et son historique.</p>
           <?php endif; ?>
           <a class="btn-modifier" href="#detail-caisse-<?= $idCaisse ?>"><i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i> Voir le détail</a>
         </div>
@@ -268,7 +259,7 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
   <div class="modal-fond" id="detail-caisse-<?= $idCaisse ?>" role="dialog" aria-modal="true" aria-labelledby="titre-detail-caisse-<?= $idCaisse ?>">
     <a class="modal-arriere" href="#fermer" aria-label="Fermer"></a>
     <div class="modal-carte modal-large modal-detail-caisse">
-      <div class="modal-entete modal-profil"><div class="profil-resume"><span class="profil-avatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($caisse['nom'], 0, 2))) ?></span><div class="profil-infos"><h3 class="profil-nom" id="titre-detail-caisse-<?= $idCaisse ?>"><i class="fa-solid fa-cash-register" aria-hidden="true"></i> <?= htmlspecialchars($caisse['nom']) ?></h3><span class="profil-role"><?= htmlspecialchars($caisse['reference']) ?></span></div></div><div class="modal-profil-droite"><a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a><span class="badge <?= $caisseActif ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseActif ? 'Activée' : 'Supprimée' ?></span></div></div>
+      <div class="modal-entete modal-profil"><div class="profil-resume"><span class="profil-avatar" aria-hidden="true"><?= htmlspecialchars(mb_strtoupper(mb_substr($caisse['nom'], 0, 2))) ?></span><div class="profil-infos"><h3 class="profil-nom" id="titre-detail-caisse-<?= $idCaisse ?>"><i class="fa-solid fa-cash-register" aria-hidden="true"></i> <?= htmlspecialchars($caisse['nom']) ?></h3><span class="profil-role"><?= htmlspecialchars($caisse['reference']) ?></span></div></div><div class="modal-profil-droite"><a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a><span class="badge <?= $caisseActif ? 'badge-validee' : 'badge-attente' ?>"><?= $caisseActif ? 'Active' : 'Inactive' ?></span></div></div>
       <dl class="detail-infos"><div class="detail-info"><dt>Créée le</dt><dd><?= $caisse['date_creation'] ? date('d/m/Y', strtotime($caisse['date_creation'])) : '' ?></dd></div><div class="detail-info"><dt>Créée par</dt><dd><?= htmlspecialchars($caisse['administrateur'] ?? '') ?></dd></div></dl>
       <div class="modal-stats modal-stats-4">
         <div class="modal-stat"><span class="modal-stat-label">Solde</span><span class="modal-stat-valeur"><?= number_format((float) $solde, 0, ',', '&nbsp;') ?> FCFA</span></div>

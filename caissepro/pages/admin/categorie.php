@@ -31,7 +31,7 @@
           <tr>
             <td data-label="Libellé" class="libelle-cat"><i class="fa-solid fa-tag" aria-hidden="true"></i> <?= htmlspecialchars($categorie['libelle']) ?></td>
             <td data-label="Type de flux"><span class="badge <?= $estEntree ? 'badge-entree' : 'badge-sortie' ?>"><i class="fa-solid <?= $estEntree ? 'fa-arrow-down' : 'fa-arrow-up' ?>" aria-hidden="true"></i> <?= $estEntree ? 'Entrée' : 'Sortie' ?></span></td>
-            <td data-label="État"><span class="badge <?= $categorieActive ? 'badge-validee' : 'badge-attente' ?>"><?= $categorieActive ? 'Active' : 'Supprimée' ?></span></td>
+            <td data-label="État"><span class="badge <?= $categorieActive ? 'badge-validee' : 'badge-attente' ?>"><?= $categorieActive ? 'Active' : 'Inactive' ?></span></td>
             <td data-label="Validées"><?= (int) $categorie['nombre_operations_validees'] ?></td>
             <td data-label="En attente"><?= (int) $categorie['nombre_operations_en_attente'] ?></td>
             <td data-label="Rejetées"><?= (int) $categorie['nombre_operations_rejetees'] ?></td>
@@ -119,11 +119,7 @@
             <?php endif; ?>
             <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-floppy-disk" aria-hidden="true"></i> Enregistrer</button>
           <?php else: ?>
-            <?php if ($nombreOperations > 0): ?>
-              <p class="modal-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Cet élément est associé à une ou plusieurs opérations. Vous pouvez uniquement le désactiver ; les opérations seront conservées.</p>
-            <?php else: ?>
-              <button type="submit" name="action" value="supprimer_categorie" class="btn-supprimer" formaction=""><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Supprimer</button>
-            <?php endif; ?>
+            <p class="modal-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Cette catégorie inactive et ses opérations historiques sont conservées. Elle ne peut pas être supprimée.</p>
             <button type="submit" name="action" value="reactiver_categorie" class="btn-enregistrer"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Réactiver</button>
           <?php endif; ?>
           <a class="btn-modifier" href="#">Annuler</a>
