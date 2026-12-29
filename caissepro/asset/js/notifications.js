@@ -204,76 +204,230 @@ function ajouterTexteNotification(parent, nomElement, classe, texte) {
   return element;
 }
 
+function creerElementNotification(notification) {
+  var element = document.createElement("article");
+  element.className = "notification-center-item";
+  element.dataset.notificationId = String(notification.id);
+
+  ajouterTexteNotification(element, "h4", "", notification.title).dataset.notificationTitle = "";
+  if (notification.author) {
+    ajouterTexteNotification(
+      element,
+      "p",
+      "notification-center-author",
+      "Par " + notification.author,
+    ).dataset.notificationAuthor = "";
+  }
+  ajouterTexteNotification(element, "p", "", notification.message).dataset.notificationMessage = "";
+  ajouterTexteNotification(element, "time", "", notification.date).dataset.notificationDate = "";
+  actualiserElementNotification(element, notification);
+  return element;
+}
+
+function actualiserElementNotification(element, notification) {
+  var lue = Boolean(notification.read);
+  if (lue) {
+    if (element.classList.contains("is-unread")) {
+      element.classList.remove("is-unread");
+    }
+    if (!element.classList.contains("is-read")) {
+      element.classList.add("is-read");
+    }
+  } else {
+    if (element.classList.contains("is-read")) {
+      element.classList.remove("is-read");
+    }
+    if (!element.classList.contains("is-unread")) {
+      element.classList.add("is-unread");
+    }
+  }
+
+  var titre = element.querySelector("[data-notification-title]");
+  if (titre.textContent !== notification.title) {
+    titre.textContent = notification.title;
+  }
+
+  var auteur = element.querySelector("[data-notification-author]");
+  if (notification.author) {
+    if (!auteur) {
+      auteur = ajouterTexteNotification(
+        element,
+        "p",
+        "notification-center-author",
+        "",
+      );
+      auteur.dataset.notificationAuthor = "";
+      element.insertBefore(auteur, element.querySelector("[data-notification-message]"));
+    }
+    var texteAuteur = "Par " + notification.author;
+    if (auteur.textContent !== texteAuteur) {
+      auteur.textContent = texteAuteur;
+    }
+  } else if (auteur) {
+    auteur.remove();
+  }
+
+  var message = element.querySelector("[data-notification-message]");
+  if (message.textContent !== notification.message) {
+    message.textContent = notification.message;
+  }
+  var date = element.querySelector("[data-notification-date]");
+  if (date.textContent !== notification.date) {
+    date.textContent = notification.date;
+  }
+
+  var lien = element.querySelector("a[data-notification-link]");
+  if (notification.url) {
+    if (!lien) {
+      lien = document.createElement("a");
+      lien.dataset.notificationLink = "";
+      element.insertBefore(
+        lien,
+        element.querySelector("[data-notification-mark-read]"),
+      );
+    }
+    if (lien.getAttribute("href") !== notification.url) {
+      lien.setAttribute("href", notification.url);
+    }
+    var libelleLien = notification.link_label || "Voir le détail";
+    if (lien.textContent !== libelleLien) {
+      lien.textContent = libelleLien;
+    }
+  } else if (lien) {
+    lien.remove();
+  }
+
+  var boutonLire = element.querySelector("[data-notification-mark-read]");
+  var etiquetteLue = element.querySelector("[data-notification-read-label]");
+  if (lue) {
+    if (boutonLire) {
+      boutonLire.remove();
+    }
+    if (!notification.url && !etiquetteLue) {
+      etiquetteLue = ajouterTexteNotification(element, "span", "", "Lue");
+      etiquetteLue.dataset.notificationReadLabel = "";
+    }
+  } else {
+    if (etiquetteLue) {
+      etiquetteLue.remove();
+    }
+    if (!boutonLire) {
+      boutonLire = document.createElement("button");
+      boutonLire.type = "button";
+      boutonLire.className = "notification-mark-read";
+      boutonLire.dataset.notificationMarkRead = "";
+      boutonLire.textContent = "Marquer comme lue";
+      element.appendChild(boutonLire);
+    }
+  }
+}
+
 function actualiserAffichageCentreNotifications(centre, resultat) {
   var compteur = centre.querySelector("[data-notification-count]");
   var boutonToutLire = centre.querySelector("[data-notification-mark-all]");
   var liste = centre.querySelector("[data-notification-list]");
   var nombreNonLues = Math.max(0, Number(resultat.unread_count) || 0);
 
-  compteur.textContent = nombreNonLues > 99 ? "99+" : String(nombreNonLues);
-  compteur.hidden = nombreNonLues === 0;
-  centre
-    .querySelector("[data-notification-toggle]")
-    .setAttribute(
-      "aria-label",
-      nombreNonLues > 0
-        ? "Ouvrir les notifications, " + nombreNonLues + " non lue(s)"
-        : "Ouvrir les notifications",
-    );
-  boutonToutLire.disabled = nombreNonLues === 0;
-
-  while (liste.firstChild) {
-    liste.removeChild(liste.firstChild);
+  var texteCompteur = nombreNonLues > 99 ? "99+" : String(nombreNonLues);
+  if (compteur.textContent !== texteCompteur) {
+    compteur.textContent = texteCompteur;
   }
-  if (!resultat.notifications || resultat.notifications.length === 0) {
-    ajouterTexteNotification(
-      liste,
-      "p",
-      "notification-center-empty",
-      "Aucune notification.",
-    );
+  if (compteur.hidden !== (nombreNonLues === 0)) {
+    compteur.hidden = nombreNonLues === 0;
+  }
+  var bouton = centre.querySelector("[data-notification-toggle]");
+  var libelleBouton = nombreNonLues > 0
+    ? "Ouvrir les notifications, " + nombreNonLues + " non lue(s)"
+    : "Ouvrir les notifications";
+  if (bouton.getAttribute("aria-label") !== libelleBouton) {
+    bouton.setAttribute("aria-label", libelleBouton);
+  }
+  if (boutonToutLire.disabled !== (nombreNonLues === 0)) {
+    boutonToutLire.disabled = nombreNonLues === 0;
+  }
+
+  var notifications = Array.isArray(resultat.notifications)
+    ? resultat.notifications
+    : [];
+  var listeVide = liste.querySelector(".notification-center-empty");
+  if (notifications.length === 0) {
+    Array.from(liste.children).forEach(function (enfant) {
+      if (!enfant.classList.contains("notification-center-empty")) {
+        enfant.remove();
+      }
+    });
+    if (!listeVide) {
+      ajouterTexteNotification(
+        liste,
+        "p",
+        "notification-center-empty",
+        "Aucune notification.",
+      );
+    }
     return;
   }
 
-  resultat.notifications.forEach(function (notification) {
-    var element = document.createElement("article");
-    element.className =
-      "notification-center-item " +
-      (notification.read ? "is-read" : "is-unread");
-    element.dataset.notificationId = String(notification.id);
+  if (listeVide) {
+    listeVide.remove();
+  }
 
-    ajouterTexteNotification(element, "h4", "", notification.title);
-    if (notification.author) {
-      ajouterTexteNotification(
-        element,
-        "p",
-        "notification-center-author",
-        "Par " + notification.author,
-      );
+  var positionDefilement = liste.scrollTop;
+  var rectangleListe = liste.getBoundingClientRect();
+  var limiteHaut = rectangleListe.top + liste.clientTop;
+  var ancreDefilement = null;
+  var decalageAncre = 0;
+  Array.from(liste.children).some(function (enfant) {
+    if (!enfant.classList.contains("notification-center-item")) {
+      return false;
     }
-    ajouterTexteNotification(element, "p", "", notification.message);
-    ajouterTexteNotification(element, "time", "", notification.date);
-
-    if (notification.url) {
-      var lien = document.createElement("a");
-      lien.href = notification.url;
-      lien.textContent = notification.link_label || "Voir le détail";
-      lien.dataset.notificationLink = "";
-      element.appendChild(lien);
-    } else if (notification.read) {
-      ajouterTexteNotification(element, "span", "", "Lue");
+    var rectangleEnfant = enfant.getBoundingClientRect();
+    if (rectangleEnfant.bottom > limiteHaut) {
+      ancreDefilement = enfant;
+      decalageAncre = rectangleEnfant.top - limiteHaut;
+      return true;
     }
-
-    if (!notification.read) {
-      var boutonLire = document.createElement("button");
-      boutonLire.type = "button";
-      boutonLire.className = "notification-mark-read";
-      boutonLire.textContent = "Marquer comme lue";
-      boutonLire.dataset.notificationMarkRead = "";
-      element.appendChild(boutonLire);
-    }
-    liste.appendChild(element);
+    return false;
   });
+
+  var elementsExistants = new Map();
+  liste.querySelectorAll(".notification-center-item[data-notification-id]").forEach(
+    function (element) {
+      elementsExistants.set(element.dataset.notificationId, element);
+    },
+  );
+  var identifiantsConserves = new Set(
+    notifications.map(function (notification) {
+      return String(notification.id);
+    }),
+  );
+  elementsExistants.forEach(function (element, identifiant) {
+    if (!identifiantsConserves.has(identifiant)) {
+      element.remove();
+    }
+  });
+
+  notifications.forEach(function (notification, index) {
+    var identifiant = String(notification.id);
+    var element = elementsExistants.get(identifiant);
+    if (!element) {
+      element = creerElementNotification(notification);
+    }
+    actualiserElementNotification(element, notification);
+    if (liste.children[index] !== element) {
+      liste.insertBefore(element, liste.children[index] || null);
+    }
+  });
+
+  if (ancreDefilement && ancreDefilement.isConnected) {
+    var nouvellePositionAncre =
+      ancreDefilement.getBoundingClientRect().top -
+      (limiteHaut + decalageAncre);
+    if (nouvellePositionAncre !== 0) {
+      liste.scrollTop += nouvellePositionAncre;
+    }
+  } else if (liste.scrollTop !== positionDefilement) {
+    liste.scrollTop = positionDefilement;
+  }
 }
 
 function actualiserCentreNotifications(centre) {

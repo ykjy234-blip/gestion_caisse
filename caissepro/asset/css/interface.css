@@ -761,6 +761,10 @@
   border-radius: 16px;
 }
 
+.caisses-dashboard .caisse-tuile > .badge {
+  align-self: flex-start;
+}
+
 .caisse-container > .caisse > .lien-caisse-dashboard:hover {
   transform: translateY(-2px);
 }
