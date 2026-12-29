@@ -193,6 +193,7 @@ if (!empty($_SESSION['must_change_password'])) {
         && $pageDemandee === 'dashboard'
         && in_array($actionDemandee, [
             'charger_notifications',
+            'charger_historique_notifications',
             'marquer_notification_lue',
             'marquer_toutes_notifications_lues'
         ], true);

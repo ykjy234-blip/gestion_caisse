@@ -21,7 +21,7 @@ $action = $_POST['action'] ?? '';
 $ajaxTransfert = ($_GET['page'] ?? '') === 'transfert'
     && $action === 'creer_transfert_caisse'
     && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
-$ajaxNotification = in_array($action, ['charger_notifications', 'marquer_notification_lue', 'marquer_toutes_notifications_lues'], true)
+$ajaxNotification = in_array($action, ['charger_notifications', 'charger_historique_notifications', 'marquer_notification_lue', 'marquer_toutes_notifications_lues'], true)
     && strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
 
 // Vérifie le jeton CSRF propre aux actions du responsable.

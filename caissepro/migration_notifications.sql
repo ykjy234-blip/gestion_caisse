@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS caissepro_notification (
         id_destinataire,
         date_lecture
     ),
+    KEY idx_notification_read_at (date_lecture),
     KEY idx_notification_operation (id_operation),
     KEY idx_notification_transfer (id_transfert),
     KEY idx_notification_caisse (id_caisse),
@@ -117,6 +118,15 @@ SET @sql = IF(
     (SELECT COUNT(*) FROM information_schema.columns
      WHERE table_schema = DATABASE() AND table_name = 'caissepro_notification' AND column_name = 'id_utilisateur_cible') = 0,
     'ALTER TABLE caissepro_notification ADD COLUMN id_utilisateur_cible INT(11) DEFAULT NULL AFTER role_utilisateur_cible',
+    'SELECT 1'
+);
+PREPARE migration_stmt FROM @sql; EXECUTE migration_stmt; DEALLOCATE PREPARE migration_stmt;
+
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.statistics
+     WHERE table_schema = DATABASE() AND table_name = 'caissepro_notification'
+       AND index_name = 'idx_notification_read_at') = 0,
+    'CREATE INDEX idx_notification_read_at ON caissepro_notification (date_lecture)',
     'SELECT 1'
 );
 PREPARE migration_stmt FROM @sql; EXECUTE migration_stmt; DEALLOCATE PREPARE migration_stmt;

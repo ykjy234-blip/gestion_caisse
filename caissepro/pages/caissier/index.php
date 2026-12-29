@@ -70,6 +70,10 @@ $page = $_GET['page'] ?? 'dashboard';
           case 'parametre':
               $fichier = __DIR__ . '/parametre.php';
               break;
+          case 'historique_notifications':
+              define('CAISSEPRO_HISTORIQUE_NOTIFICATIONS', true);
+              $fichier = __DIR__ . '/../historique_notifications.php';
+              break;
           default:
               $page = 'dashboard';
               $fichier = __DIR__ . '/dashboard.php';
@@ -137,6 +141,7 @@ $page = $_GET['page'] ?? 'dashboard';
     <script src="<?= caisseproUrl('asset/js/notifications.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/notifications.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/interactions.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/interactions.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/animations.js') ?>"></script>
+    <?php if ($page === 'historique_notifications'): ?><script src="<?= caisseproUrl('asset/js/historique-notifications.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/historique-notifications.js') ?>"></script><?php endif; ?>
   </body>
 </html> 
 

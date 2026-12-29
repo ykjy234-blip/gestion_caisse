@@ -98,6 +98,10 @@ $initiale = mb_strtoupper(mb_substr($_SESSION['prenom'] ?? $_SESSION['nom'] ?? '
           case 'parametre':
               $fichier = __DIR__ . '/parametre.php';
               break;
+          case 'historique_notifications':
+              define('CAISSEPRO_HISTORIQUE_NOTIFICATIONS', true);
+              $fichier = __DIR__ . '/../historique_notifications.php';
+              break;
           default:
               $page = 'dashboard';
               $fichier = __DIR__ . '/dashboard.php';
@@ -175,6 +179,7 @@ $initiale = mb_strtoupper(mb_substr($_SESSION['prenom'] ?? $_SESSION['nom'] ?? '
     <script src="<?= caisseproUrl('asset/js/interactions.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/interactions.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/animations.js') ?>"></script>
     <?php if ($page === 'transfert'): ?><script src="<?= caisseproUrl('asset/js/historique-transferts.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/historique-transferts.js') ?>"></script><?php endif; ?>
+    <?php if ($page === 'historique_notifications'): ?><script src="<?= caisseproUrl('asset/js/historique-notifications.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/historique-notifications.js') ?>"></script><?php endif; ?>
   </body>
 </html> 
 

@@ -2991,6 +2991,9 @@ function rendreCentreNotifications($role, $csrfToken) {
         <div class="notification-center-list" aria-live="polite" data-notification-list>
           <p class="notification-center-empty">Chargement des notifications…</p>
         </div>
+        <a class="notification-center-history-link" href="index.php?page=historique_notifications">
+          Consulter l’historique
+        </a>
       </section>
     </div>
     <?php
@@ -3326,6 +3329,71 @@ function obtenirNotificationsUtilisateur($role, $idUtilisateur) {
     ];
 }
 
+function obtenirHistoriqueNotificationsUtilisateur($role, $idUtilisateur, $page) {
+    global $connexion;
+
+    if (!in_array($role, ['administrateur', 'responsable', 'caissier'], true)) {
+        throw new InvalidArgumentException('Rôle utilisateur invalide pour l’historique des notifications.');
+    }
+    $idUtilisateur = filter_var($idUtilisateur, FILTER_VALIDATE_INT);
+    if ($idUtilisateur === false || $idUtilisateur <= 0) {
+        throw new InvalidArgumentException('Identifiant utilisateur invalide.');
+    }
+    $page = filter_var($page, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($page === false) {
+        throw new InvalidArgumentException('La page d’historique demandée est invalide.');
+    }
+
+    $formatDate = obtenirFormatDateUtilisateur($role, $idUtilisateur);
+    $parPage = 20;
+    $req = $connexion->prepare(
+        "SELECT COUNT(*)
+         FROM caissepro_notification
+         WHERE role_destinataire = ? AND id_destinataire = ?"
+    );
+    $req->execute([$role, $idUtilisateur]);
+    $nombreTotal = (int) $req->fetchColumn();
+    $nombrePages = max(1, (int) ceil($nombreTotal / $parPage));
+    $page = min((int) $page, $nombrePages);
+    $decalage = ($page - 1) * $parPage;
+
+    $req = $connexion->prepare(
+        "SELECT id_notification, titre, message, type_evenement, date_creation, date_lecture
+         FROM caissepro_notification
+         WHERE role_destinataire = :role AND id_destinataire = :id
+         ORDER BY date_creation DESC, id_notification DESC
+         LIMIT :limite OFFSET :decalage"
+    );
+    $req->bindValue(':role', $role, PDO::PARAM_STR);
+    $req->bindValue(':id', (int) $idUtilisateur, PDO::PARAM_INT);
+    $req->bindValue(':limite', $parPage, PDO::PARAM_INT);
+    $req->bindValue(':decalage', $decalage, PDO::PARAM_INT);
+    $req->execute();
+
+    $notifications = [];
+    foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
+        $notifications[] = [
+            'id' => (int) $ligne['id_notification'],
+            'title' => (string) $ligne['titre'],
+            'message' => (string) $ligne['message'],
+            'type' => (string) $ligne['type_evenement'],
+            'created_at' => formaterDateCaissepro($ligne['date_creation'], $formatDate, true),
+            'read_at' => $ligne['date_lecture'] === null
+                ? null
+                : formaterDateCaissepro($ligne['date_lecture'], $formatDate, true),
+            'read' => $ligne['date_lecture'] !== null
+        ];
+    }
+
+    return [
+        'notifications' => $notifications,
+        'total_count' => $nombreTotal,
+        'page' => $page,
+        'total_pages' => $nombrePages,
+        'page_size' => $parPage
+    ];
+}
+
 function marquerNotificationCommeLue($role, $idUtilisateur, $idNotification) {
     global $connexion;
 
@@ -3365,7 +3433,12 @@ function marquerToutesNotificationsCommeLues($role, $idUtilisateur) {
 
 function repondreApiNotificationsAjax($role, $idUtilisateur) {
     $action = $_POST['action'] ?? '';
-    $actions = ['charger_notifications', 'marquer_notification_lue', 'marquer_toutes_notifications_lues'];
+    $actions = [
+        'charger_notifications',
+        'charger_historique_notifications',
+        'marquer_notification_lue',
+        'marquer_toutes_notifications_lues'
+    ];
     if (!in_array($action, $actions, true)) {
         return false;
     }
@@ -3392,6 +3465,12 @@ function repondreApiNotificationsAjax($role, $idUtilisateur) {
     try {
         if ($action === 'charger_notifications') {
             $donnees = obtenirNotificationsUtilisateur($role, $idUtilisateur);
+        } elseif ($action === 'charger_historique_notifications') {
+            $donnees = obtenirHistoriqueNotificationsUtilisateur(
+                $role,
+                $idUtilisateur,
+                $_POST['historique_page'] ?? 1
+            );
         } elseif ($action === 'marquer_notification_lue') {
             marquerNotificationCommeLue($role, $idUtilisateur, $_POST['id_notification'] ?? 0);
             $donnees = obtenirNotificationsUtilisateur($role, $idUtilisateur);
