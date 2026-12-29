@@ -74,6 +74,8 @@ if (isset($_POST['id_caisse']) && in_array($action, ['modifier_caisse', 'supprim
 
 // Capture les affiliations et valeurs antérieures nécessaires sans toucher à l’action métier.
 $contexteNotificationAvant = [];
+$cleContexteNotificationAvantRequise = caisseproCleContexteNotificationAvantRequise($action);
+$contexteNotificationObligatoireIndisponible = false;
 try {
     $contexteNotificationAvant = caisseproCapturerContexteActionNotification($action, $_POST);
 } catch (Throwable $erreurNotification) {
@@ -81,10 +83,20 @@ try {
         '[CaissePro] Contexte de notification indisponible (administrateur) : '
         . get_class($erreurNotification) . ' - ' . $erreurNotification->getMessage()
     );
+    $contexteNotificationObligatoireIndisponible =
+        $cleContexteNotificationAvantRequise !== null;
 }
 
 // Exécute les actions métier dans une transaction logique de formulaire administrateur.
 try {
+    if ($contexteNotificationObligatoireIndisponible
+        || ($cleContexteNotificationAvantRequise !== null
+            && empty($contexteNotificationAvant[$cleContexteNotificationAvantRequise]))) {
+        throw new RuntimeException(
+            'Action annulée : les informations nécessaires aux notifications n’ont pas pu être vérifiées. Veuillez réessayer.'
+        );
+    }
+
     // Oriente chaque commande vers la fonction métier appropriée.
     switch ($action) {
         case 'creer_caisse':

@@ -3405,7 +3405,11 @@ function caisseproInsererNotification($role, $idUtilisateur, $typeEvenement, $ti
 
     if (!caisseproTableDisponible('caissepro_notification')
         || !caisseproTableDisponible('caissepro_notification_preference')) {
-        error_log('[CaissePro] Notification ignorée : migrations_notifications.sql n’a pas été appliquée.');
+        error_log(
+            '[CaissePro] Notification non insérée : table de persistance indisponible; destinataire='
+            . $role . ':' . (int) $idUtilisateur . '; type=' . $typeEvenement
+            . '; clé=' . $cleEvenement
+        );
         return false;
     }
     if (!caisseproNotificationPreferenceActive($role, $idUtilisateur, $typeEvenement)) {
@@ -3446,7 +3450,7 @@ function caisseproInsererNotification($role, $idUtilisateur, $typeEvenement, $ti
         !empty($metadonnees['id_utilisateur_cible']) ? (int) $metadonnees['id_utilisateur_cible'] : null,
         $cleEvenement
     ]);
-    return true;
+    return $req->rowCount() > 0;
 }
 
 function caisseproExecuterNotificationsApresSucces($contexte, callable $traitement) {
@@ -3587,15 +3591,28 @@ function caisseproEnvoyerNotificationsDestinataires(
     $idTransfert = null,
     $contexte = 'événement'
 ) {
+    if (!$destinataires) {
+        error_log(
+            '[CaissePro] Notification sans destinataire; contexte=' . $contexte
+            . '; type=' . $type . '; clé=' . $cleEvenement
+        );
+        return false;
+    }
+
     $metadonnees = caisseproMetadonneesAuteurNotification($roleAuteur, $idAuteur, $metadonnees);
-    return caisseproExecuterNotificationsApresSucces($contexte, static function () use (
+    $nombreInserees = 0;
+    $destinatairesSansInsertion = [];
+    $transactionReussie = caisseproExecuterNotificationsApresSucces($contexte, static function () use (
         $destinataires,
         $type,
         $titre,
         $message,
         $cleEvenement,
         $metadonnees,
-        $idTransfert
+        $idTransfert,
+        $contexte,
+        &$nombreInserees,
+        &$destinatairesSansInsertion
     ) {
         foreach ($destinataires as $destinataire) {
             $messageDestinataire = is_callable($message)
@@ -3605,19 +3622,58 @@ function caisseproEnvoyerNotificationsDestinataires(
             if (!empty($destinataire['caisse'])) {
                 $metadonneesDestinataire['id_caisse'] = (int) $destinataire['caisse'];
             }
-            caisseproInsererNotification(
-                $destinataire['role'],
-                $destinataire['id'],
-                $type,
-                $titre,
-                $messageDestinataire,
-                $cleEvenement,
-                $destinataire['operation'] ?? null,
-                $idTransfert,
-                $metadonneesDestinataire
-            );
+            try {
+                $inseree = caisseproInsererNotification(
+                    $destinataire['role'],
+                    $destinataire['id'],
+                    $type,
+                    $titre,
+                    $messageDestinataire,
+                    $cleEvenement,
+                    $destinataire['operation'] ?? null,
+                    $idTransfert,
+                    $metadonneesDestinataire
+                );
+            } catch (Throwable $erreur) {
+                error_log(
+                    '[CaissePro] Échec d’insertion de notification; contexte=' . $contexte
+                    . '; destinataire=' . $destinataire['role'] . ':' . (int) $destinataire['id']
+                    . '; type=' . $type . '; clé=' . $cleEvenement . '; '
+                    . get_class($erreur) . ': ' . $erreur->getMessage()
+                );
+                throw $erreur;
+            }
+            if ($inseree) {
+                $nombreInserees++;
+            } else {
+                $destinatairesSansInsertion[] =
+                    $destinataire['role'] . ':' . (int) $destinataire['id'];
+            }
         }
     });
+
+    if (!$transactionReussie) {
+        return false;
+    }
+    if ($destinatairesSansInsertion) {
+        error_log(
+            '[CaissePro] Notifications non créées pour certains destinataires; contexte=' . $contexte
+            . '; type=' . $type . '; clé=' . $cleEvenement
+            . '; destinataires=' . implode(',', $destinatairesSansInsertion)
+        );
+    }
+    if ($nombreInserees === 0) {
+        error_log(
+            '[CaissePro] Aucune notification persistée; contexte=' . $contexte
+            . '; type=' . $type . '; clé=' . $cleEvenement
+            . '; destinataires=' . implode(',', array_map(
+                static fn($destinataire) => $destinataire['role'] . ':' . (int) $destinataire['id'],
+                $destinataires
+            ))
+        );
+        return false;
+    }
+    return true;
 }
 
 function notifierOperationSoumise($idOperation, $roleAuteur, $idAuteur) {
@@ -4159,6 +4215,29 @@ function caisseproCapturerContexteActionNotification($action, array $donnees) {
     return $contexte;
 }
 
+function caisseproCleContexteNotificationAvantRequise($action) {
+    if (in_array($action, [
+        'modifier_caisse',
+        'supprimer_caisse',
+        'desactiver_caisse',
+        'reactiver_caisse',
+        'affilier_utilisateur_caisse',
+        'supprimer_affiliation_caisse'
+    ], true)) {
+        return 'caisse_avant';
+    }
+    if (in_array($action, [
+        'mettre_a_jour_affiliations_caissier',
+        'modifier_utilisateur',
+        'supprimer_utilisateur',
+        'desactiver_utilisateur',
+        'reactiver_utilisateur'
+    ], true)) {
+        return 'utilisateur_avant';
+    }
+    return null;
+}
+
 function caisseproDestinatairesDepuisCaisse(array $caisse, array &$destinataires, $idOperation = null, $garderReferenceCaisse = true) {
     foreach ($caisse['membres'] ?? [] as $membre) {
         caisseproAjouterDestinataireNotification(
@@ -4208,6 +4287,14 @@ function caisseproCleEvenementNotification($type, $action, $idObjet, $empreinte 
     );
 }
 
+function caisseproCleOccurrenceNotification($cleBase, $occurrence = null) {
+    if ($occurrence === null) {
+        $occurrence = bin2hex(random_bytes(16));
+    }
+    $suffixe = ':' . $occurrence;
+    return substr((string) $cleBase, 0, 120 - strlen($suffixe)) . $suffixe;
+}
+
 function caisseproNotifierUtilisateurCible(
     $roleCible,
     $idCible,
@@ -4216,7 +4303,8 @@ function caisseproNotifierUtilisateurCible(
     $roleAuteur,
     $idAuteur,
     $cleEvenement,
-    array $metadonnees = []
+    array $metadonnees = [],
+    $occurrence = null
 ) {
     $destinataires = [];
     caisseproAjouterDestinataireNotification($destinataires, $roleCible, $idCible);
@@ -4227,7 +4315,7 @@ function caisseproNotifierUtilisateurCible(
         'compte',
         $titre,
         $message,
-        $cleEvenement,
+        caisseproCleOccurrenceNotification($cleEvenement, $occurrence),
         $roleAuteur,
         $idAuteur,
         $metadonnees,
@@ -4236,7 +4324,14 @@ function caisseproNotifierUtilisateurCible(
     );
 }
 
-function caisseproNotifierAdministrateursEvenement($roleAuteur, $idAuteur, $message, $cleEvenement, array $metadonnees = []) {
+function caisseproNotifierAdministrateursEvenement(
+    $roleAuteur,
+    $idAuteur,
+    $message,
+    $cleEvenement,
+    array $metadonnees = [],
+    $occurrence = null
+) {
     $destinataires = [];
     foreach (caisseproObtenirAdministrateursActifs() as $idAdmin) {
         if ($roleAuteur === 'administrateur' && (int) $idAdmin === (int) $idAuteur) {
@@ -4245,14 +4340,20 @@ function caisseproNotifierAdministrateursEvenement($roleAuteur, $idAuteur, $mess
         caisseproAjouterDestinataireNotification($destinataires, 'administrateur', $idAdmin);
     }
     if (!$destinataires) {
-        return true;
+        error_log(
+            '[CaissePro] Événement administratif sans destinataire autre que l’auteur; clé='
+            . $cleEvenement
+        );
+        return false;
     }
     return caisseproEnvoyerNotificationsDestinataires(
         $destinataires,
         'evenement_admin',
         'Événement administratif important',
         $message,
-        $cleEvenement,
+        $occurrence === null
+            ? $cleEvenement
+            : caisseproCleOccurrenceNotification($cleEvenement, $occurrence),
         $roleAuteur,
         $idAuteur,
         $metadonnees,
@@ -4274,8 +4375,12 @@ function caisseproNotifierAffiliationsModifiees(
     ?array $apres,
     $roleAuteur,
     $idAuteur,
-    $cleBase
+    $cleBase,
+    $occurrence = null
 ) {
+    if ($occurrence === null) {
+        $occurrence = bin2hex(random_bytes(16));
+    }
     $anciensMembres = caisseproMembresCaisseParCle($avant);
     $nouveauxMembres = caisseproMembresCaisseParCle($apres);
     $cles = array_unique(array_merge(array_keys($anciensMembres), array_keys($nouveauxMembres)));
@@ -4325,11 +4430,10 @@ function caisseproNotifierAffiliationsModifiees(
                 . $membre['nom'] . ($ajoute ? ' à la caisse « ' : ' de la caisse « ')
                 . $nomCaisse . ' ».';
         };
-        $cleEvenement = substr(
+        $cleEvenement = caisseproCleOccurrenceNotification(
             $cleBase . ':' . $membre['role'] . ':' . (int) $membre['id']
                 . ':' . ($ajoute ? 'ajout' : 'retrait'),
-            0,
-            120
+            $occurrence
         );
         $reussite = caisseproEnvoyerNotificationsDestinataires(
             $destinataires,
@@ -4351,9 +4455,14 @@ function caisseproNotifierResponsablesCompteCaissierModifie(
     array $caissier,
     $roleAuteur,
     $idAuteur,
-    $empreinteModification
+    $empreinteModification,
+    $occurrence = null
 ) {
+    if ($occurrence === null) {
+        $occurrence = bin2hex(random_bytes(16));
+    }
     $reussite = true;
+    $nombreDestinataires = 0;
     $nomCaissier = trim((string) ($caissier['prenom'] ?? '') . ' ' . (string) ($caissier['nom'] ?? ''));
     $nomAuteur = caisseproNomUtilisateurNotification($roleAuteur, $idAuteur);
     $nomAuteur = $nomAuteur !== '' ? $nomAuteur : 'Un administrateur';
@@ -4378,6 +4487,7 @@ function caisseproNotifierResponsablesCompteCaissierModifie(
             continue;
         }
 
+        $nombreDestinataires += count($destinataires);
         $reussite = caisseproEnvoyerNotificationsDestinataires(
             $destinataires,
             'equipe',
@@ -4385,11 +4495,14 @@ function caisseproNotifierResponsablesCompteCaissierModifie(
             $nomAuteur . ' a mis à jour les informations du compte de '
                 . ($nomCaissier !== '' ? $nomCaissier : 'un caissier')
                 . ' affilié à la caisse « ' . (string) ($caisse['nom'] ?? 'caisse') . ' ».',
-            caisseproCleEvenementNotification(
-                'equipe',
-                'compte_caissier_modifie',
-                (int) ($caissier['id'] ?? 0),
-                $empreinteModification . ':' . $idCaisse
+            caisseproCleOccurrenceNotification(
+                caisseproCleEvenementNotification(
+                    'equipe',
+                    'compte_caissier_modifie',
+                    (int) ($caissier['id'] ?? 0),
+                    $empreinteModification . ':' . $idCaisse
+                ),
+                $occurrence
             ),
             $roleAuteur,
             $idAuteur,
@@ -4403,6 +4516,13 @@ function caisseproNotifierResponsablesCompteCaissierModifie(
         ) && $reussite;
     }
 
+    if ($nombreDestinataires === 0) {
+        error_log(
+            '[CaissePro] Aucun responsable destinataire pour la modification du compte du caissier '
+            . (int) ($caissier['id'] ?? 0)
+        );
+        return false;
+    }
     return $reussite;
 }
 
@@ -4414,14 +4534,15 @@ function caisseproNotifierEvenementCaisse(
     $idAuteur,
     $idCaisse,
     $cleEvenement,
-    $contexte
+    $contexte,
+    $occurrence = null
 ) {
     return caisseproEnvoyerNotificationsDestinataires(
         $destinataires,
         'caisse',
         $titre,
         $message,
-        $cleEvenement,
+        caisseproCleOccurrenceNotification($cleEvenement, $occurrence),
         $roleAuteur,
         $idAuteur,
         $idCaisse ? ['id_caisse' => (int) $idCaisse] : [],
@@ -4474,6 +4595,7 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
     $reussite = true;
 
     if ($action === 'creer_utilisateur' && $idCible > 0 && $roleCible !== '') {
+        $occurrence = bin2hex(random_bytes(16));
         $utilisateurCree = caisseproCapturerUtilisateurNotification($roleCible, $idCible);
         $messageBienvenue = $utilisateurCree
             && $utilisateurCree['statut'] === 'Actif'
@@ -4488,14 +4610,16 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
             $role,
             $idUtilisateur,
             'compte:creation:' . $roleCible . ':' . $idCible,
-            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible]
+            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible],
+            $occurrence
         );
         $reussite = caisseproNotifierAdministrateursEvenement(
             $role,
             $idUtilisateur,
             'Un compte ' . $roleCible . ' a été créé.',
             'admin:creation_compte:' . $roleCible . ':' . $idCible,
-            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible]
+            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible],
+            $occurrence
         ) && $reussite;
         return $reussite;
     }
@@ -4504,6 +4628,7 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
         'modifier_utilisateur', 'supprimer_utilisateur',
         'desactiver_utilisateur', 'reactiver_utilisateur'
     ], true) && $idCible > 0 && $roleCible !== '') {
+        $occurrence = bin2hex(random_bytes(16));
         $apresUtilisateur = caisseproCapturerUtilisateurNotification($roleCible, $idCible);
         $empreinteActuelle = $apresUtilisateur
             ? implode('|', [
@@ -4571,7 +4696,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
             $role,
             $idUtilisateur,
             $cleCompte,
-            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible]
+            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible],
+            $occurrence
         );
 
         if ($avantUtilisateur && (
@@ -4606,7 +4732,10 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                         . $etatMessage
                         . ' le compte de ' . trim($avantUtilisateur['prenom'] . ' ' . $avantUtilisateur['nom'])
                         . ' affilié à la caisse « ' . $caisseAvant['nom'] . ' ».',
-                    'equipe:' . $action . ':' . $roleCible . ':' . $idCible . ':' . (int) $caisseAvant['id_caisse'],
+                    caisseproCleOccurrenceNotification(
+                        'equipe:' . $action . ':' . $roleCible . ':' . $idCible . ':' . (int) $caisseAvant['id_caisse'],
+                        $occurrence
+                    ),
                     $role,
                     $idUtilisateur,
                     ['id_caisse' => (int) $caisseAvant['id_caisse']],
@@ -4622,7 +4751,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                 $apresUtilisateur,
                 $role,
                 $idUtilisateur,
-                $avantEmpreinte . '>' . $empreinteActuelle
+                $avantEmpreinte . '>' . $empreinteActuelle,
+                $occurrence
             ) && $reussite;
         }
 
@@ -4638,7 +4768,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
             'Le compte ' . $roleCible . ' de ' . trim(($avantUtilisateur['prenom'] ?? '') . ' ' . ($avantUtilisateur['nom'] ?? '')) . ' a été '
                 . $actionCompte . '.',
             'admin:' . $action . ':' . $roleCible . ':' . $idCible . ':' . substr(hash('sha256', $empreinteActuelle), 0, 16),
-            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible]
+            ['role_utilisateur_cible' => $roleCible, 'id_utilisateur_cible' => $idCible],
+            $occurrence
         ) && $reussite;
         return $reussite;
     }
@@ -4649,6 +4780,7 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
         'affilier_utilisateur_caisse', 'supprimer_affiliation_caisse',
         'mettre_a_jour_affiliations_caissier'
     ], true)) {
+        $occurrence = bin2hex(random_bytes(16));
         if ($action === 'mettre_a_jour_affiliations_caissier') {
             $idCible = (int) ($contexte['id_utilisateur_cible'] ?? 0);
             $roleCible = 'caissier';
@@ -4669,7 +4801,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                         $apres,
                         $role,
                         $idUtilisateur,
-                        'equipe:caisse:' . (int) $caisseId
+                        'equipe:caisse:' . (int) $caisseId,
+                        $occurrence
                     ) && $reussite;
                 } elseif ($apres) {
                     $avantVide = $apres;
@@ -4682,7 +4815,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                         $apres,
                         $role,
                         $idUtilisateur,
-                        'equipe:caisse:' . (int) $caisseId
+                        'equipe:caisse:' . (int) $caisseId,
+                        $occurrence
                     ) && $reussite;
                 } elseif ($avant) {
                     $apresVide = $avant;
@@ -4695,7 +4829,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                         $apresVide,
                         $role,
                         $idUtilisateur,
-                        'equipe:caisse:' . (int) $caisseId
+                        'equipe:caisse:' . (int) $caisseId,
+                        $occurrence
                     ) && $reussite;
                 }
             }
@@ -4708,7 +4843,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                         . ' ont été mises à jour.',
                     'admin:equipe:caissier:' . $idCible . ':'
                         . substr(hash('sha256', implode(',', $anciensIdsTries) . '>' . implode(',', $nouveauxIdsTries)), 0, 16),
-                    ['role_utilisateur_cible' => 'caissier', 'id_utilisateur_cible' => $idCible]
+                    ['role_utilisateur_cible' => 'caissier', 'id_utilisateur_cible' => $idCible],
+                    $occurrence
                 ) && $reussite;
             }
             return $reussite;
@@ -4731,7 +4867,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                     $idUtilisateur,
                     $idNotificationCaisse,
                     'caisse:creation:' . $idNotificationCaisse,
-                    'création de caisse'
+                    'création de caisse',
+                    $occurrence
                 );
             } elseif ($action === 'modifier_caisse' && $avantCaisse && $apresCaisse
                 && (string) $avantCaisse['nom'] !== (string) $apresCaisse['nom']) {
@@ -4747,7 +4884,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                     $idUtilisateur,
                     null,
                     'caisse:modification:' . $idNotificationCaisse . ':' . substr(hash('sha256', $apresCaisse['nom']), 0, 16),
-                    'modification de caisse'
+                    'modification de caisse',
+                    $occurrence
                 );
             } elseif (in_array($action, ['desactiver_caisse', 'reactiver_caisse'], true)
                 && $avantCaisse && $apresCaisse
@@ -4767,7 +4905,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                     $idUtilisateur,
                     $idNotificationCaisse,
                     'caisse:etat:' . $idNotificationCaisse . ':' . $apresCaisse['etat'],
-                    'changement d’état de caisse'
+                    'changement d’état de caisse',
+                    $occurrence
                 );
             } elseif ($action === 'supprimer_caisse' && $avantCaisse) {
                 $destinataires = [];
@@ -4780,7 +4919,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                     $idUtilisateur,
                     null,
                     'caisse:suppression:' . (int) $avantCaisse['id_caisse'],
-                    'suppression de caisse'
+                    'suppression de caisse',
+                    $occurrence
                 );
             }
         }
@@ -4792,7 +4932,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                 $apresCaisse,
                 $role,
                 $idUtilisateur,
-                'equipe:caisse:' . (int) $avantCaisse['id_caisse']
+                'equipe:caisse:' . (int) $avantCaisse['id_caisse'],
+                $occurrence
             ) && $reussite;
         }
         if (in_array($action, ['affilier_utilisateur_caisse', 'supprimer_affiliation_caisse'], true)
@@ -4820,7 +4961,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                     'id_caisse' => (int) $avantCaisse['id_caisse'],
                     'role_utilisateur_cible' => $roleMembreCible,
                     'id_utilisateur_cible' => $idMembreCible
-                ]
+                ],
+                $occurrence
             ) && $reussite;
         }
 
@@ -4842,7 +4984,8 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                 'La caisse « ' . $nomCaisse . ' » a fait l’objet de l’action « ' . $action . ' ».',
                 'admin:caisse:' . $action . ':' . $idNotificationCaisse . ':'
                     . substr(hash('sha256', (string) $empreinteCaisse), 0, 16),
-                $apresCaisse ? ['id_caisse' => $idNotificationCaisse] : []
+                $apresCaisse ? ['id_caisse' => $idNotificationCaisse] : [],
+                $occurrence
             ) && $reussite;
         }
         return $reussite;
@@ -5148,7 +5291,10 @@ function supprimerAffiliationCaisse($role, $idCaisse, $idUtilisateur) {
     $table = $tables[$role]['table'];
     $colonne = $tables[$role]['colonne'];
     $req = $connexion->prepare("DELETE FROM `$table` WHERE id_caisse = ? AND `$colonne` = ?");
-    return $req->execute([(int) $idCaisse, (int) $idUtilisateur]);
+    if (!$req->execute([(int) $idCaisse, (int) $idUtilisateur]) || $req->rowCount() === 0) {
+        throw new RuntimeException('Cette affiliation n’existe plus ou a déjà été supprimée.');
+    }
+    return true;
 }
 
 // Liste les affiliations d'une caisse pour un rôle donné.
