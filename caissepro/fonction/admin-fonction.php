@@ -3263,10 +3263,24 @@ function obtenirNotificationsUtilisateur($role, $idUtilisateur) {
     $notifications = [];
     foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
         $lien = caisseproUrlNotification($role, $idUtilisateur, $ligne);
+        $message = (string) $ligne['message'];
+        if ($ligne['type_evenement'] === 'evenement_admin') {
+            $message = str_replace(
+                [
+                    ' a fait l’objet de l’action « desactiver_caisse ».',
+                    ' a fait l’objet de l’action « reactiver_caisse ».'
+                ],
+                [
+                    ' a été désactivée.',
+                    ' a été réactivée.'
+                ],
+                $message
+            );
+        }
         $notifications[] = [
             'id' => (int) $ligne['id_notification'],
             'title' => (string) $ligne['titre'],
-            'message' => (string) $ligne['message'],
+            'message' => $message,
             'type' => (string) $ligne['type_evenement'],
             'date' => formaterDateCaissepro($ligne['date_creation'], $formatDate, true),
             'read' => $ligne['date_lecture'] !== null,
@@ -4875,7 +4889,12 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
             : caisseproCapturerCaisseNotification($idCaisse);
         $idNotificationCaisse = $idCaisseCree > 0 ? $idCaisseCree : $idCaisse;
 
-        if (in_array($action, ['creer_caisse', 'modifier_caisse'], true)) {
+        if (in_array($action, [
+            'creer_caisse',
+            'modifier_caisse',
+            'desactiver_caisse',
+            'reactiver_caisse'
+        ], true)) {
             if ($action === 'creer_caisse' && $apresCaisse) {
                 $destinataires = [];
                 caisseproDestinatairesDepuisCaisse($apresCaisse, $destinataires);
@@ -4998,10 +5017,18 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
             && $caisseModifiee && $etatCaisseModifie) {
             $nomCaisse = (string) ($apresCaisse['nom'] ?? $avantCaisse['nom'] ?? 'caisse');
             $empreinteCaisse = json_encode($apresCaisse ?: $avantCaisse, JSON_UNESCAPED_UNICODE);
+            if ($action === 'desactiver_caisse') {
+                $messageEvenementCaisse = 'La caisse « ' . $nomCaisse . ' » a été désactivée.';
+            } elseif ($action === 'reactiver_caisse') {
+                $messageEvenementCaisse = 'La caisse « ' . $nomCaisse . ' » a été réactivée.';
+            } else {
+                $messageEvenementCaisse = 'La caisse « ' . $nomCaisse
+                    . ' » a fait l’objet de l’action « ' . $action . ' ».';
+            }
             $reussite = caisseproNotifierAdministrateursEvenement(
                 $role,
                 $idUtilisateur,
-                'La caisse « ' . $nomCaisse . ' » a fait l’objet de l’action « ' . $action . ' ».',
+                $messageEvenementCaisse,
                 'admin:caisse:' . $action . ':' . $idNotificationCaisse . ':'
                     . substr(hash('sha256', (string) $empreinteCaisse), 0, 16),
                 $apresCaisse ? ['id_caisse' => $idNotificationCaisse] : [],
