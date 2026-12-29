@@ -252,6 +252,9 @@ if (isset($_POST['valider'])) {
                     unset($_SESSION['login_attempts']);
                     unset($_SESSION['login_csrf_token']);
                     unset($_SESSION['session_expired_message']);
+                    unset($_SESSION['caissepro_compte_desactive_jusqua']);
+                    unset($_SESSION['caissepro_compte_desactive_url']);
+                    unset($_SESSION['caissepro_compte_desactive_base_url']);
 
                     $_SESSION['auth']   = true;
                     $_SESSION['id']     = (int) $utilisateur[$clesPrimaires[$role]];

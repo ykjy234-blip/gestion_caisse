@@ -2,6 +2,7 @@ var centreNotificationsActif = null;
 var intervalleNotifications = null;
 var notificationsDejaRecues = null;
 var contexteAudioNotifications = null;
+var redirectionCompteDesactivee = false;
 
 function preparerAudioNotifications() {
   var ContexteAudio = window.AudioContext || window.webkitAudioContext;
@@ -100,6 +101,37 @@ function afficherToastNouvelleNotification(notification) {
   minuteurDisparition = window.setTimeout(fermerToast, 5000);
 }
 
+function traiterCompteDesactive(message, urlConnexion) {
+  if (redirectionCompteDesactivee) {
+    return;
+  }
+  redirectionCompteDesactivee = true;
+  if (intervalleNotifications !== null) {
+    window.clearInterval(intervalleNotifications);
+    intervalleNotifications = null;
+  }
+
+  afficherToastNouvelleNotification({
+    title: "Compte désactivé",
+    message: message,
+  });
+
+  var destination = window.location.origin + "/";
+  if (typeof urlConnexion === "string" && urlConnexion !== "") {
+    try {
+      var url = new URL(urlConnexion, window.location.href);
+      if (url.origin === window.location.origin) {
+        destination = url.href;
+      }
+    } catch (erreur) {
+      console.warn("L’adresse de connexion après désactivation est invalide.", erreur);
+    }
+  }
+  window.setTimeout(function () {
+    window.location.replace(destination);
+  }, 4000);
+}
+
 function signalerNouvellesNotifications(resultat) {
   var notifications = Array.isArray(resultat.notifications)
     ? resultat.notifications
@@ -192,6 +224,15 @@ function envoyerRequeteNotifications(centre, action, idNotification) {
           resultat = JSON.parse(texte);
         } catch (erreurAnalyse) {
           throw new Error("La réponse des notifications est invalide.");
+        }
+        if (resultat.code === "account_disabled") {
+          traiterCompteDesactive(
+            resultat.message || "Votre compte est désactivé. Vous allez être déconnecté.",
+            resultat.redirect_url,
+          );
+          var erreurCompteDesactive = new Error(resultat.message);
+          erreurCompteDesactive.code = "account_disabled";
+          throw erreurCompteDesactive;
         }
         if (!reponse.ok || !resultat.success) {
           throw new Error(
@@ -467,6 +508,9 @@ function actualiserCentreNotifications(centre) {
       actualiserAffichageCentreNotifications(centre, resultat);
     })
     .catch(function (erreur) {
+      if (erreur.code === "account_disabled") {
+        return;
+      }
       afficherErreurCentreNotifications(
         centre,
         erreur.message || "Les notifications ne sont pas disponibles.",
@@ -482,6 +526,9 @@ function traiterActionCentreNotifications(centre, action, idNotification) {
       actualiserAffichageCentreNotifications(centre, resultat);
     })
     .catch(function (erreur) {
+      if (erreur.code === "account_disabled") {
+        return;
+      }
       afficherErreurCentreNotifications(
         centre,
         erreur.message || "L’action sur la notification a échoué.",
@@ -544,10 +591,14 @@ function initialiserCentreNotifications() {
           elementLie.dataset.notificationId,
         ).then(
           function () {
-            window.location.assign(destination);
+            if (!redirectionCompteDesactivee) {
+              window.location.assign(destination);
+            }
           },
           function () {
-            window.location.assign(destination);
+            if (!redirectionCompteDesactivee) {
+              window.location.assign(destination);
+            }
           },
         );
       }

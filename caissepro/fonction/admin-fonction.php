@@ -4384,7 +4384,9 @@ function caisseproNotifierAffiliationsModifiees(
     $anciensMembres = caisseproMembresCaisseParCle($avant);
     $nouveauxMembres = caisseproMembresCaisseParCle($apres);
     $cles = array_unique(array_merge(array_keys($anciensMembres), array_keys($nouveauxMembres)));
-    $reussite = true;
+    $destinataires = [];
+    $messagesCibles = [];
+    $modificationCaissiers = false;
     $nomAuteur = caisseproNomUtilisateurNotification($roleAuteur, $idAuteur);
     $nomAuteur = $nomAuteur !== '' ? $nomAuteur : 'Un administrateur';
     $idCaisse = (int) ($avant['id_caisse'] ?? $apres['id_caisse'] ?? 0);
@@ -4397,7 +4399,6 @@ function caisseproNotifierAffiliationsModifiees(
             continue;
         }
         $membre = $ajoute ? $nouveauxMembres[$cleMembre] : $anciensMembres[$cleMembre];
-        $destinataires = [];
         caisseproAjouterDestinataireNotification(
             $destinataires,
             $membre['role'],
@@ -4405,50 +4406,69 @@ function caisseproNotifierAffiliationsModifiees(
             null,
             isset($nouveauxMembres[$cleMembre]) ? $idCaisse : null
         );
-        foreach ($nouveauxMembres as $autreMembre) {
-            if ($autreMembre['role'] === $membre['role'] && (int) $autreMembre['id'] === (int) $membre['id']) {
-                continue;
-            }
-            caisseproAjouterDestinataireNotification(
-                $destinataires,
-                $autreMembre['role'],
-                $autreMembre['id'],
-                null,
-                $apres ? $idCaisse : null
-            );
+        $messagesCibles[$cleMembre] = $ajoute
+            ? $nomAuteur . ' vous a affilié à la caisse « ' . $nomCaisse . ' ».'
+            : $nomAuteur . ' a supprimé votre affiliation à la caisse « ' . $nomCaisse . ' ».';
+        if ($membre['role'] === 'caissier') {
+            $modificationCaissiers = true;
         }
-        $message = static function ($destinataire) use ($membre, $ajoute, $nomAuteur, $nomCaisse) {
-            $estCible = $destinataire['role'] === $membre['role']
-                && (int) $destinataire['id'] === (int) $membre['id'];
-            if ($ajoute && $estCible) {
-                return $nomAuteur . ' vous a affilié à la caisse « ' . $nomCaisse . ' ».';
-            }
-            if (!$ajoute && $estCible) {
-                return $nomAuteur . ' a supprimé votre affiliation à la caisse « ' . $nomCaisse . ' ».';
-            }
-            return $nomAuteur . ($ajoute ? ' a affilié ' : ' a retiré ')
-                . $membre['nom'] . ($ajoute ? ' à la caisse « ' : ' de la caisse « ')
-                . $nomCaisse . ' ».';
-        };
-        $cleEvenement = caisseproCleOccurrenceNotification(
-            $cleBase . ':' . $membre['role'] . ':' . (int) $membre['id']
-                . ':' . ($ajoute ? 'ajout' : 'retrait'),
-            $occurrence
-        );
-        $reussite = caisseproEnvoyerNotificationsDestinataires(
-            $destinataires,
-            'equipe',
-            $ajoute ? 'Nouvelle affiliation à une caisse' : 'Affiliation à une caisse supprimée',
-            $message,
-            substr($cleEvenement, 0, 120),
-            $roleAuteur,
-            $idAuteur,
-            [],
-            null,
-            'affiliation de caisse'
-        ) && $reussite;
     }
-    return $reussite;
+
+    if (!$messagesCibles) {
+        return true;
+    }
+
+    if ($modificationCaissiers) {
+        foreach ([$anciensMembres, $nouveauxMembres] as $membres) {
+            foreach ($membres as $membreResponsable) {
+                if ($membreResponsable['role'] !== 'responsable') {
+                    continue;
+                }
+                $cleResponsable = 'responsable:' . (int) $membreResponsable['id'];
+                caisseproAjouterDestinataireNotification(
+                    $destinataires,
+                    'responsable',
+                    $membreResponsable['id'],
+                    null,
+                    isset($nouveauxMembres[$cleResponsable]) ? $idCaisse : null
+                );
+            }
+        }
+    }
+
+    $messageResponsable = $nomAuteur
+        . ' a modifié les affiliations des caissiers à la caisse « ' . $nomCaisse . ' ».';
+    $message = static function ($destinataire) use (
+        $messagesCibles,
+        $messageResponsable,
+        $modificationCaissiers
+    ) {
+        $cleDestinataire = $destinataire['role'] . ':' . (int) $destinataire['id'];
+        if (isset($messagesCibles[$cleDestinataire])) {
+            return $messagesCibles[$cleDestinataire]
+                . ($destinataire['role'] === 'responsable' && $modificationCaissiers
+                    ? ' ' . $messageResponsable
+                    : '');
+        }
+        return $messageResponsable;
+    };
+    $cleEvenement = caisseproCleOccurrenceNotification(
+        $cleBase . ':affiliations',
+        $occurrence
+    );
+
+    return caisseproEnvoyerNotificationsDestinataires(
+        $destinataires,
+        'equipe',
+        'Affiliations de caisse mises à jour',
+        $message,
+        $cleEvenement,
+        $roleAuteur,
+        $idAuteur,
+        [],
+        null,
+        'affiliation de caisse'
+    );
 }
 
 function caisseproNotifierResponsablesCompteCaissierModifie(
