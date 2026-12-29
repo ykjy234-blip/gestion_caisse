@@ -793,6 +793,55 @@
   accent-color: var(--couleur-principale);
 }
 
+#modal-affilier-caissier .liste-caisses-affiliation,
+.modal-fond[id^="modal-modifier-caisse-"] .liste-caisses-affiliation {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: 0.75rem;
+  row-gap: 0.35rem;
+}
+
+#modal-affilier-caissier .liste-caisses-affiliation > .champ-note,
+.modal-fond[id^="modal-modifier-caisse-"] .liste-caisses-affiliation > .champ-note {
+  grid-column: 1 / -1;
+}
+
+#modal-affilier-caissier .case-caisse-affiliation,
+.modal-fond[id^="modal-modifier-caisse-"] .case-caisse-affiliation {
+  min-width: 0;
+}
+
+#modal-affilier-caissier .case-caisse-affiliation input,
+.modal-fond[id^="modal-modifier-caisse-"] .case-caisse-affiliation input {
+  flex: 0 0 auto;
+}
+
+#modal-affilier-caissier .case-caisse-affiliation span,
+.modal-fond[id^="modal-modifier-caisse-"] .case-caisse-affiliation span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media screen and (max-width: 1199px) {
+  #modal-affilier-caissier .liste-caisses-affiliation,
+  .modal-fond[id^="modal-modifier-caisse-"] .liste-caisses-affiliation {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 768px) {
+  #modal-affilier-caissier .liste-caisses-affiliation,
+  .modal-fond[id^="modal-modifier-caisse-"] .liste-caisses-affiliation {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media screen and (max-width: 480px) {
+  #modal-affilier-caissier .liste-caisses-affiliation,
+  .modal-fond[id^="modal-modifier-caisse-"] .liste-caisses-affiliation {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .actions-caisse .btn-modifier .fa-solid {
   font-size: 0.85em;
 }
