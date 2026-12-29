@@ -20,7 +20,7 @@ function preparerAudioNotifications() {
   }
 }
 
-function jouerSonNotificationCategorie() {
+function jouerSonNouvelleNotification() {
   var contexte = contexteAudioNotifications;
   if (!contexte || contexte.state !== "running") {
     return;
@@ -54,27 +54,53 @@ function obtenirRegionToastNotifications() {
   return region;
 }
 
-function afficherToastNotificationCategorie(notification) {
+function afficherToastNouvelleNotification(notification) {
   var region = obtenirRegionToastNotifications();
   var toast = document.createElement("article");
   toast.className = "notification-toast";
+  var entete = document.createElement("div");
+  entete.className = "notification-toast-header";
+  var icone = document.createElement("i");
+  icone.className = "fa-solid fa-bell notification-toast-icon";
+  icone.setAttribute("aria-hidden", "true");
   var titre = document.createElement("h2");
+  titre.className = "notification-toast-title";
   titre.textContent = notification.title;
+  var boutonFermer = document.createElement("button");
+  boutonFermer.type = "button";
+  boutonFermer.className = "notification-toast-close";
+  boutonFermer.setAttribute("aria-label", "Fermer cette notification");
+  var iconeFermer = document.createElement("i");
+  iconeFermer.className = "fa-solid fa-xmark";
+  iconeFermer.setAttribute("aria-hidden", "true");
+  boutonFermer.appendChild(iconeFermer);
   var message = document.createElement("p");
   message.textContent = notification.message;
-  toast.appendChild(titre);
+  entete.appendChild(icone);
+  entete.appendChild(titre);
+  entete.appendChild(boutonFermer);
+  toast.appendChild(entete);
   toast.appendChild(message);
   region.appendChild(toast);
 
-  window.setTimeout(function () {
+  var toastFerme = false;
+  var minuteurDisparition;
+  function fermerToast() {
+    if (toastFerme) {
+      return;
+    }
+    toastFerme = true;
+    window.clearTimeout(minuteurDisparition);
     toast.classList.add("is-hidden");
     window.setTimeout(function () {
       toast.remove();
     }, 250);
-  }, 6500);
+  }
+  boutonFermer.addEventListener("click", fermerToast);
+  minuteurDisparition = window.setTimeout(fermerToast, 5000);
 }
 
-function signalerNouvellesNotifications(resultat, notifier) {
+function signalerNouvellesNotifications(resultat) {
   var notifications = Array.isArray(resultat.notifications)
     ? resultat.notifications
     : [];
@@ -93,9 +119,9 @@ function signalerNouvellesNotifications(resultat, notifier) {
       return;
     }
     notificationsDejaRecues.add(id);
-    if (notifier && !notification.read && notification.type === "categorie") {
-      afficherToastNotificationCategorie(notification);
-      jouerSonNotificationCategorie();
+    if (!notification.read) {
+      afficherToastNouvelleNotification(notification);
+      jouerSonNouvelleNotification();
     }
   });
 }
@@ -437,7 +463,7 @@ function actualiserCentreNotifications(centre) {
   return envoyerRequeteNotifications(centre, "charger_notifications")
     .then(function (resultat) {
       centre.querySelector("[data-notification-error]").hidden = true;
-      signalerNouvellesNotifications(resultat, true);
+      signalerNouvellesNotifications(resultat);
       actualiserAffichageCentreNotifications(centre, resultat);
     })
     .catch(function (erreur) {
@@ -452,7 +478,7 @@ function traiterActionCentreNotifications(centre, action, idNotification) {
   return envoyerRequeteNotifications(centre, action, idNotification)
     .then(function (resultat) {
       centre.querySelector("[data-notification-error]").hidden = true;
-      signalerNouvellesNotifications(resultat, false);
+      signalerNouvellesNotifications(resultat);
       actualiserAffichageCentreNotifications(centre, resultat);
     })
     .catch(function (erreur) {

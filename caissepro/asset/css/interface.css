@@ -370,14 +370,53 @@
   transition: opacity 250ms ease, transform 250ms ease;
 }
 
+.notification-toast-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.6rem;
+}
+
+.notification-toast-icon {
+  margin-top: 0.12rem;
+  color: var(--couleur-principale);
+}
+
 .notification-toast h2 {
-  margin: 0 0 0.35rem;
+  min-width: 0;
+  margin: 0;
   color: var(--couleur-titre);
   font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.notification-toast-close {
+  display: inline-flex;
+  width: 1.75rem;
+  height: 1.75rem;
+  align-items: center;
+  justify-content: center;
+  margin: -0.25rem 0 0;
+  padding: 0;
+  color: var(--couleur-gris);
+  background: transparent;
+  border: 0;
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+
+.notification-toast-close:hover {
+  color: var(--couleur-titre);
+  background: rgba(13, 117, 108, 0.08);
+}
+
+.notification-toast-close:focus-visible {
+  outline: 2px solid var(--couleur-principale);
+  outline-offset: 2px;
 }
 
 .notification-toast p {
-  margin: 0;
+  margin: 0.35rem 0 0;
   font-size: 0.82rem;
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -396,6 +435,14 @@
   to {
     opacity: 1;
     transform: translateX(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .notification-toast-region {
+    top: 0.75rem;
+    right: 0.75rem;
+    width: min(24rem, calc(100vw - 1.5rem));
   }
 }
 

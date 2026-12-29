@@ -4347,6 +4347,65 @@ function caisseproNotifierAffiliationsModifiees(
     return $reussite;
 }
 
+function caisseproNotifierResponsablesCompteCaissierModifie(
+    array $caissier,
+    $roleAuteur,
+    $idAuteur,
+    $empreinteModification
+) {
+    $reussite = true;
+    $nomCaissier = trim((string) ($caissier['prenom'] ?? '') . ' ' . (string) ($caissier['nom'] ?? ''));
+    $nomAuteur = caisseproNomUtilisateurNotification($roleAuteur, $idAuteur);
+    $nomAuteur = $nomAuteur !== '' ? $nomAuteur : 'Un administrateur';
+
+    foreach ($caissier['caisses'] ?? [] as $caisse) {
+        $idCaisse = (int) ($caisse['id_caisse'] ?? 0);
+        if ($idCaisse <= 0) {
+            continue;
+        }
+
+        $destinataires = [];
+        foreach (caisseproObtenirUtilisateursActifsCaisse('responsable', $idCaisse) as $idResponsable) {
+            caisseproAjouterDestinataireNotification(
+                $destinataires,
+                'responsable',
+                $idResponsable,
+                null,
+                $idCaisse
+            );
+        }
+        if (!$destinataires) {
+            continue;
+        }
+
+        $reussite = caisseproEnvoyerNotificationsDestinataires(
+            $destinataires,
+            'equipe',
+            'Informations d’un caissier mises à jour',
+            $nomAuteur . ' a mis à jour les informations du compte de '
+                . ($nomCaissier !== '' ? $nomCaissier : 'un caissier')
+                . ' affilié à la caisse « ' . (string) ($caisse['nom'] ?? 'caisse') . ' ».',
+            caisseproCleEvenementNotification(
+                'equipe',
+                'compte_caissier_modifie',
+                (int) ($caissier['id'] ?? 0),
+                $empreinteModification . ':' . $idCaisse
+            ),
+            $roleAuteur,
+            $idAuteur,
+            [
+                'id_caisse' => $idCaisse,
+                'role_utilisateur_cible' => 'caissier',
+                'id_utilisateur_cible' => (int) ($caissier['id'] ?? 0)
+            ],
+            null,
+            'mise à jour de compte caissier'
+        ) && $reussite;
+    }
+
+    return $reussite;
+}
+
 function caisseproNotifierEvenementCaisse(
     array $destinataires,
     $titre,
@@ -4555,6 +4614,16 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                     'changement de compte affilié'
                 ) && $reussite;
             }
+        }
+
+        if ($action === 'modifier_utilisateur' && $roleCible === 'caissier'
+            && !$etatCompteModifie && $apresUtilisateur) {
+            $reussite = caisseproNotifierResponsablesCompteCaissierModifie(
+                $apresUtilisateur,
+                $role,
+                $idUtilisateur,
+                $avantEmpreinte . '>' . $empreinteActuelle
+            ) && $reussite;
         }
 
         $actionCompte = [
@@ -4904,7 +4973,7 @@ function notifierActionCaisseproReussie($role, $idUtilisateur, $action, array $c
         if ($avant && $empreinteAvant === $empreinteApres) {
             return true;
         }
-        return caisseproNotifierUtilisateurCible(
+        $notificationsReussies = caisseproNotifierUtilisateurCible(
             $role,
             $idUtilisateur,
             'Activité de votre compte',
@@ -4921,6 +4990,15 @@ function notifierActionCaisseproReussie($role, $idUtilisateur, $action, array $c
             ),
             ['role_utilisateur_cible' => $role, 'id_utilisateur_cible' => (int) $idUtilisateur]
         );
+        if ($action === 'modifier_profil' && $role === 'caissier' && $apres) {
+            $notificationsReussies = caisseproNotifierResponsablesCompteCaissierModifie(
+                $apres,
+                $role,
+                $idUtilisateur,
+                $empreinteAvant . '>' . $empreinteApres
+            ) && $notificationsReussies;
+        }
+        return $notificationsReussies;
     }
     return caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, $contexte);
 }
