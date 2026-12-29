@@ -127,7 +127,7 @@ $initiale = mb_strtoupper(mb_substr($_SESSION['prenom'] ?? $_SESSION['nom'] ?? '
         <ul>
           <li><a href="index.php?page=dashboard" class="<?= $page === 'dashboard' ? 'active' : '' ?>"><i class="fa-solid fa-chart-line" aria-hidden="true"></i> Tableau de bord</a></li>
           <li><a href="index.php?page=operation" class="<?= $page === 'operation' ? 'active' : '' ?>"><i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> Opérations</a></li>
-          <li><a href="index.php?page=transfert" class="<?= $page === 'transfert' ? 'active' : '' ?>"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Demander un transfert</a></li>
+          <li><a href="index.php?page=transfert" class="<?= $page === 'transfert' ? 'active' : '' ?>"><i class="fa-solid fa-money-bill-transfer" aria-hidden="true"></i> Transfert de fonds</a></li>
           <li><a href="index.php?page=caisse" class="<?= $page === 'caisse' ? 'active' : '' ?>"><i class="fa-solid fa-cash-register" aria-hidden="true"></i> Caisses</a></li>
           <li><a href="index.php?page=categorie" class="<?= $page === 'categorie' ? 'active' : '' ?>"><i class="fa-solid fa-tags" aria-hidden="true"></i> Catégories</a></li>
           <li><a href="index.php?page=utilisateur" class="<?= in_array($page, ['utilisateur', 'nouvel-administrateur'], true) ? 'active' : '' ?>"><i class="fa-solid fa-users" aria-hidden="true"></i> Utilisateurs</a></li>

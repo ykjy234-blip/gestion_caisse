@@ -206,7 +206,10 @@ if (!empty($_SESSION['must_change_password'])) {
                 'Veuillez d’abord modifier votre mot de passe.'
             );
         }
-        header('Location: ' . caisseproUrl('pages/' . $roleUtilisateur . '/index.php?page=parametre'));
+        $destinationParametres = $roleUtilisateur === 'administrateur'
+            ? caisseproUrl('pages/admin/index.php?page=parametre')
+            : caisseproUrl('pages/' . $roleUtilisateur . '/index.php?page=parametre');
+        header('Location: ' . $destinationParametres);
         exit;
     }
 }

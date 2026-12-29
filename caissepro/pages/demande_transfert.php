@@ -176,7 +176,7 @@ $rendreTableauTransferts = static function (array $transferts) use (
 <div id="demande-transfert-page">
 <div class="entete">
   <div class="titre-tb">
-    <h2><i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> Demande de transfert</h2>
+    <h2><i class="fa-solid fa-arrow-right-arrow-left" aria-hidden="true"></i> Transfert de fonds</h2>
     <p class="pp">Choisissez une caisse source, une caisse destinataire et un montant.</p>
   </div>
   <a class="btn-modifier" href="index.php?page=operation"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i> Retour aux opérations</a>
