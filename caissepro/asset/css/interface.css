@@ -346,6 +346,59 @@
   }
 }
 
+.notification-toast-region {
+  position: fixed;
+  z-index: 10060;
+  top: 1rem;
+  right: 1rem;
+  display: grid;
+  width: min(24rem, calc(100vw - 2rem));
+  gap: 0.65rem;
+  pointer-events: none;
+}
+
+.notification-toast {
+  padding: 0.9rem 1rem;
+  color: var(--couleur-texte, #243247);
+  background: var(--couleur-surface, #fff);
+  border: 1px solid var(--couleur-bordure);
+  border-left: 4px solid var(--couleur-principale);
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 32px rgba(17, 38, 72, 0.2);
+  animation: notification-toast-entree 180ms ease-out both;
+  pointer-events: auto;
+  transition: opacity 250ms ease, transform 250ms ease;
+}
+
+.notification-toast h2 {
+  margin: 0 0 0.35rem;
+  color: var(--couleur-titre);
+  font-size: 0.9rem;
+}
+
+.notification-toast p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.notification-toast.is-hidden {
+  opacity: 0;
+  transform: translateX(0.5rem);
+}
+
+@keyframes notification-toast-entree {
+  from {
+    opacity: 0;
+    transform: translateX(0.5rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .main-content {
   background-color: #eff5ff;
   background-image: url("/caissepro/asset/img/dashboard-main-bg.svg");

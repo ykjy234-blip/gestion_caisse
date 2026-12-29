@@ -85,7 +85,7 @@ $page = $_GET['page'] ?? 'dashboard';
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Tableau de bord CaissePro</title>
     <link rel="stylesheet" href="<?= caisseproUrl('asset/css/style.css') ?>" />
-    <link rel="stylesheet" href="<?= caisseproUrl('asset/css/interface.css') ?>" />
+    <link rel="stylesheet" href="<?= caisseproUrl('asset/css/interface.css') ?>?v=<?= filemtime(__DIR__ . '/../../asset/css/interface.css') ?>" />
     <link rel="stylesheet" href="<?= caisseproUrl('asset/css/animations.css') ?>?v=<?= filemtime(__DIR__ . '/../../asset/css/animations.css') ?>" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" integrity="sha384-nRgPTkuX86pH8yjPJUAFuASXQSSl2/bBUiNV47vSYpKFxHJhbcrGnmlYpYJMeD7a" crossorigin="anonymous">
   </head>
@@ -134,7 +134,7 @@ $page = $_GET['page'] ?? 'dashboard';
       <?php require $fichier;?>
     </main>
     <script src="<?= caisseproUrl('asset/js/visibilite_password.js') ?>"></script>
-    <script src="<?= caisseproUrl('asset/js/notifications.js') ?>"></script>
+    <script src="<?= caisseproUrl('asset/js/notifications.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/notifications.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/interactions.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/interactions.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/../../asset/js/animations.js') ?>"></script>
   </body>

@@ -3267,6 +3267,7 @@ function obtenirNotificationsUtilisateur($role, $idUtilisateur) {
             'id' => (int) $ligne['id_notification'],
             'title' => (string) $ligne['titre'],
             'message' => (string) $ligne['message'],
+            'type' => (string) $ligne['type_evenement'],
             'date' => formaterDateCaissepro($ligne['date_creation'], $formatDate, true),
             'read' => $ligne['date_lecture'] !== null,
             'author' => (string) ($ligne['auteur_nom'] ?? ''),
@@ -4372,7 +4373,7 @@ function caisseproNotifierEvenementCaisse(
 
 function caisseproNotifierEvenementCategorie(
     $idCategorie,
-    $libelle,
+    $titre,
     $message,
     $roleAuteur,
     $idAuteur,
@@ -4388,7 +4389,7 @@ function caisseproNotifierEvenementCategorie(
     return caisseproEnvoyerNotificationsDestinataires(
         $destinataires,
         'categorie',
-        'Catégorie mise à jour',
+        $titre,
         $message,
         $cleEvenement,
         $roleAuteur,
@@ -4811,17 +4812,32 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
             'reactiver_categorie' => 'a réactivé'
         ][$action];
         $empreinte = json_encode($apresCategorie ?: $avantCategorie, JSON_UNESCAPED_UNICODE);
+        $titreCategorie = [
+            'desactiver_categorie' => 'Catégorie désactivée',
+            'reactiver_categorie' => 'Catégorie réactivée',
+            'supprimer_categorie' => 'Catégorie supprimée'
+        ][$action] ?? 'Catégorie mise à jour';
+        $messageCategorie = $nomAuteur . ' ' . $verbe . ' la catégorie « ' . $libelle . ' »';
+        if ($action === 'desactiver_categorie') {
+            $messageCategorie .= '. Elle n’est plus disponible pour les opérations.';
+        } elseif ($action === 'reactiver_categorie') {
+            $messageCategorie .= '. Elle est de nouveau disponible pour les opérations.';
+        }
+        if ($apresCategorie) {
+            $messageCategorie .= ' (' . $apresCategorie['type_flux'] . ').';
+        } else {
+            $messageCategorie .= '.';
+        }
         $cleCategorie = caisseproCleEvenementNotification(
             'categorie',
             $action,
             $idCategorie ?: (int) ($avantCategorie['id_categorie'] ?? 0),
-            $empreinte
+            $empreinte . ':' . bin2hex(random_bytes(16))
         );
         $reussite = caisseproNotifierEvenementCategorie(
             $apresCategorie ? $idCategorie : 0,
-            $libelle,
-            $nomAuteur . ' ' . $verbe . ' la catégorie « ' . $libelle . ' »'
-                . ($apresCategorie ? ' (' . $apresCategorie['type_flux'] . ').' : '.'),
+            $titreCategorie,
+            $messageCategorie,
             $role,
             $idUtilisateur,
             $cleCategorie

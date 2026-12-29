@@ -1,5 +1,104 @@
 var centreNotificationsActif = null;
 var intervalleNotifications = null;
+var notificationsDejaRecues = null;
+var contexteAudioNotifications = null;
+
+function preparerAudioNotifications() {
+  var ContexteAudio = window.AudioContext || window.webkitAudioContext;
+  if (!ContexteAudio || contexteAudioNotifications) {
+    return;
+  }
+  try {
+    contexteAudioNotifications = new ContexteAudio();
+    if (contexteAudioNotifications.state === "suspended") {
+      contexteAudioNotifications.resume().catch(function (erreur) {
+        console.warn("Le son des notifications n’a pas pu être activé.", erreur);
+      });
+    }
+  } catch (erreur) {
+    console.warn("Le son des notifications n’est pas disponible.", erreur);
+  }
+}
+
+function jouerSonNotificationCategorie() {
+  var contexte = contexteAudioNotifications;
+  if (!contexte || contexte.state !== "running") {
+    return;
+  }
+
+  var maintenant = contexte.currentTime;
+  var oscillateur = contexte.createOscillator();
+  var volume = contexte.createGain();
+  oscillateur.type = "sine";
+  oscillateur.frequency.setValueAtTime(740, maintenant);
+  oscillateur.frequency.setValueAtTime(880, maintenant + 0.09);
+  volume.gain.setValueAtTime(0.0001, maintenant);
+  volume.gain.exponentialRampToValueAtTime(0.055, maintenant + 0.015);
+  volume.gain.exponentialRampToValueAtTime(0.0001, maintenant + 0.24);
+  oscillateur.connect(volume);
+  volume.connect(contexte.destination);
+  oscillateur.start(maintenant);
+  oscillateur.stop(maintenant + 0.25);
+}
+
+function obtenirRegionToastNotifications() {
+  var region = document.querySelector(".notification-toast-region");
+  if (!region) {
+    region = document.createElement("div");
+    region.className = "notification-toast-region";
+    region.setAttribute("role", "status");
+    region.setAttribute("aria-live", "polite");
+    region.setAttribute("aria-relevant", "additions");
+    document.body.appendChild(region);
+  }
+  return region;
+}
+
+function afficherToastNotificationCategorie(notification) {
+  var region = obtenirRegionToastNotifications();
+  var toast = document.createElement("article");
+  toast.className = "notification-toast";
+  var titre = document.createElement("h2");
+  titre.textContent = notification.title;
+  var message = document.createElement("p");
+  message.textContent = notification.message;
+  toast.appendChild(titre);
+  toast.appendChild(message);
+  region.appendChild(toast);
+
+  window.setTimeout(function () {
+    toast.classList.add("is-hidden");
+    window.setTimeout(function () {
+      toast.remove();
+    }, 250);
+  }, 6500);
+}
+
+function signalerNouvellesNotifications(resultat, notifier) {
+  var notifications = Array.isArray(resultat.notifications)
+    ? resultat.notifications
+    : [];
+  if (notificationsDejaRecues === null) {
+    notificationsDejaRecues = new Set(
+      notifications.map(function (notification) {
+        return String(notification.id);
+      }),
+    );
+    return;
+  }
+
+  notifications.forEach(function (notification) {
+    var id = String(notification.id);
+    if (notificationsDejaRecues.has(id)) {
+      return;
+    }
+    notificationsDejaRecues.add(id);
+    if (notifier && !notification.read && notification.type === "categorie") {
+      afficherToastNotificationCategorie(notification);
+      jouerSonNotificationCategorie();
+    }
+  });
+}
 
 // Attache un minuteur aux messages flash présents après le chargement ou une mise à jour AJAX.
 function initialiserNotifications() {
@@ -184,6 +283,7 @@ function actualiserCentreNotifications(centre) {
   return envoyerRequeteNotifications(centre, "charger_notifications")
     .then(function (resultat) {
       centre.querySelector("[data-notification-error]").hidden = true;
+      signalerNouvellesNotifications(resultat, true);
       actualiserAffichageCentreNotifications(centre, resultat);
     })
     .catch(function (erreur) {
@@ -198,6 +298,7 @@ function traiterActionCentreNotifications(centre, action, idNotification) {
   return envoyerRequeteNotifications(centre, action, idNotification)
     .then(function (resultat) {
       centre.querySelector("[data-notification-error]").hidden = true;
+      signalerNouvellesNotifications(resultat, false);
       actualiserAffichageCentreNotifications(centre, resultat);
     })
     .catch(function (erreur) {
@@ -287,6 +388,7 @@ function initialiserCentreNotifications() {
     }
   });
 
+  obtenirRegionToastNotifications();
   actualiserCentreNotifications(centre);
   demarrerRafraichissementNotifications(centre);
 }
@@ -303,7 +405,7 @@ function demarrerRafraichissementNotifications(centre) {
     if (!document.hidden) {
       actualiserCentreNotifications(centre);
     }
-  }, 30000);
+  }, 5000);
 }
 
 document.addEventListener("visibilitychange", function () {
@@ -323,3 +425,5 @@ document.addEventListener("visibilitychange", function () {
 
 document.addEventListener("DOMContentLoaded", initialiserNotifications);
 document.addEventListener("caissepro:content-updated", initialiserNotifications);
+document.addEventListener("pointerdown", preparerAudioNotifications, { once: true });
+document.addEventListener("keydown", preparerAudioNotifications, { once: true });
