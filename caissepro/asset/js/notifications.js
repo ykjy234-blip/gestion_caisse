@@ -101,6 +101,17 @@ function afficherToastNouvelleNotification(notification) {
   minuteurDisparition = window.setTimeout(fermerToast, 5000);
 }
 
+function signalerToastNotification(notification) {
+  var notificationToast = notification;
+  if (notification.toast_message) {
+    notificationToast = Object.assign({}, notification, {
+      message: notification.toast_message,
+    });
+  }
+  afficherToastNouvelleNotification(notificationToast);
+  jouerSonNouvelleNotification();
+}
+
 function traiterCompteDesactive(message, urlConnexion) {
   if (redirectionCompteDesactivee) {
     return;
@@ -142,6 +153,11 @@ function signalerNouvellesNotifications(resultat) {
         return String(notification.id);
       }),
     );
+    notifications.forEach(function (notification) {
+      if (notification.toast === true && !notification.read) {
+        signalerToastNotification(notification);
+      }
+    });
     return;
   }
 
@@ -152,8 +168,10 @@ function signalerNouvellesNotifications(resultat) {
     }
     notificationsDejaRecues.add(id);
     if (!notification.read) {
-      afficherToastNouvelleNotification(notification);
-      jouerSonNouvelleNotification();
+      if (notification.toast_once && notification.toast !== true) {
+        return;
+      }
+      signalerToastNotification(notification);
     }
   });
 }

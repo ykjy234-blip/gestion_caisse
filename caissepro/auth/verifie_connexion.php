@@ -188,16 +188,27 @@ $_SESSION['must_change_password'] = (int) ($utilisateurConnecte['must_change_pas
 if (!empty($_SESSION['must_change_password'])) {
     $pageDemandee = $_GET['page'] ?? '';
     $actionDemandee = $_POST['action'] ?? '';
-    $accesAutorise = is_string($pageDemandee)
-        && $pageDemandee === 'parametre'
-        && (
-            ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+    $accesNotificationsAutorise = $requeteAjaxJson
+        && is_string($pageDemandee)
+        && $pageDemandee === 'dashboard'
+        && in_array($actionDemandee, [
+            'charger_notifications',
+            'marquer_notification_lue',
+            'marquer_toutes_notifications_lues'
+        ], true);
+    $accesAutorise = $accesNotificationsAutorise
             || (
-                ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
-                && is_string($actionDemandee)
-                && $actionDemandee === 'modifier_mot_de_passe'
-            )
-        );
+                is_string($pageDemandee)
+                && $pageDemandee === 'parametre'
+                && (
+                    ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
+                    || (
+                        ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST'
+                        && is_string($actionDemandee)
+                        && $actionDemandee === 'modifier_mot_de_passe'
+                    )
+                )
+            );
 
     if (!$accesAutorise) {
         if ($requeteAjaxJson) {

@@ -3250,7 +3250,7 @@ function obtenirNotificationsUtilisateur($role, $idUtilisateur) {
 
     $req = $connexion->prepare(
         "SELECT n.id_notification, n.titre, n.message, n.date_creation,
-                n.date_lecture, n.id_operation, n.id_transfert, n.auteur_nom,
+                n.date_lecture, n.date_toast, n.id_operation, n.id_transfert, n.auteur_nom,
                 n.type_evenement,
                 n.id_caisse, n.id_categorie, n.role_utilisateur_cible,
                 n.id_utilisateur_cible
@@ -3261,6 +3261,20 @@ function obtenirNotificationsUtilisateur($role, $idUtilisateur) {
     );
     $req->execute($parametres);
     $notifications = [];
+    $titresAvecToastInitial = [
+        'Bienvenue sur CaissePro',
+        'Mise à jour de votre compte',
+        'Activité de votre compte'
+    ];
+    $reqMarquerToast = $connexion->prepare(
+        "UPDATE caissepro_notification
+         SET date_toast = CURRENT_TIMESTAMP
+         WHERE id_notification = ?
+           AND role_destinataire = ?
+           AND id_destinataire = ?
+           AND date_lecture IS NULL
+           AND date_toast IS NULL"
+    );
     foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $ligne) {
         $lien = caisseproUrlNotification($role, $idUtilisateur, $ligne);
         $message = (string) $ligne['message'];
@@ -3277,11 +3291,27 @@ function obtenirNotificationsUtilisateur($role, $idUtilisateur) {
                 $message
             );
         }
+        $toastUneFois = $ligne['type_evenement'] === 'compte'
+            && in_array($ligne['titre'], $titresAvecToastInitial, true);
+        $toast = false;
+        if ($toastUneFois && $ligne['date_lecture'] === null && $ligne['date_toast'] === null) {
+            $reqMarquerToast->execute([
+                (int) $ligne['id_notification'],
+                $role,
+                $idUtilisateur
+            ]);
+            $toast = $reqMarquerToast->rowCount() > 0;
+        }
         $notifications[] = [
             'id' => (int) $ligne['id_notification'],
             'title' => (string) $ligne['titre'],
             'message' => $message,
             'type' => (string) $ligne['type_evenement'],
+            'toast_once' => $toastUneFois,
+            'toast' => $toast,
+            'toast_message' => $ligne['titre'] === 'Bienvenue sur CaissePro'
+                ? 'Bienvenue sur CaissePro !'
+                : null,
             'date' => formaterDateCaissepro($ligne['date_creation'], $formatDate, true),
             'read' => $ligne['date_lecture'] !== null,
             'author' => (string) ($ligne['auteur_nom'] ?? ''),
@@ -4712,7 +4742,7 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                 . ($compteActif ? 'réactivé' : 'désactivé')
                 . ' votre compte CaissePro.';
         } elseif ($action === 'modifier_utilisateur') {
-            $messageCible = $nomAuteur . ' a modifié les informations de votre compte CaissePro.';
+            $messageCible = 'Votre compte a été mis à jour.';
         } else {
             $messageCible = $nomAuteur . ' a modifié votre compte CaissePro.';
         }

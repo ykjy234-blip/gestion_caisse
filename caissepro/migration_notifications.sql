@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS caissepro_notification (
     cle_evenement VARCHAR(120) NOT NULL,
     date_creation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     date_lecture DATETIME DEFAULT NULL,
+    date_toast DATETIME DEFAULT NULL,
     PRIMARY KEY (id_notification),
     UNIQUE KEY unique_notification_dest_event (
         role_destinataire,
@@ -54,6 +55,14 @@ CREATE TABLE IF NOT EXISTS caissepro_notification (
         FOREIGN KEY (id_categorie) REFERENCES categorie(id_categorie)
         ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+SET @sql = IF(
+    (SELECT COUNT(*) FROM information_schema.columns
+     WHERE table_schema = DATABASE() AND table_name = 'caissepro_notification' AND column_name = 'date_toast') = 0,
+    'ALTER TABLE caissepro_notification ADD COLUMN date_toast DATETIME DEFAULT NULL AFTER date_lecture',
+    'SELECT 1'
+);
+PREPARE migration_stmt FROM @sql; EXECUTE migration_stmt; DEALLOCATE PREPARE migration_stmt;
 
 -- Upgrade installations where the notification table predates event metadata.
 SET @sql = IF(
