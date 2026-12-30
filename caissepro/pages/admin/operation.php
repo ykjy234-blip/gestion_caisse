@@ -15,12 +15,46 @@ $statutFiltre = is_string($statutParam)
     && in_array($statutParam, ['en attente', 'valider', 'rejeter'], true)
     ? $statutParam
     : '';
-$operations = rechercherOperations($recherche, $typeFlux, $idCaisseFiltre, $idCategorieFiltre, $statutFiltre);
+$pageParam = isset($_GET['p']) && is_scalar($_GET['p'])
+    ? filter_var($_GET['p'], FILTER_VALIDATE_INT)
+    : 1;
+$pageOperations = max(1, $pageParam === false ? 1 : $pageParam);
+$parPage = 20;
 $caisses = obtenirCaisses();
 $categories = obtenirCategories();
 $caissesActives = obtenirCaisses('actif');
 $categoriesActives = obtenirCategories('actif');
 $peutCreerOperation = $caissesActives && $categoriesActives;
+$totalOperations = compterOperationsRecherche(
+    $recherche,
+    $typeFlux,
+    $idCaisseFiltre,
+    $idCategorieFiltre,
+    $statutFiltre
+);
+$totalPages = max(1, (int) ceil($totalOperations / $parPage));
+$pageOperations = min($pageOperations, $totalPages);
+$operations = rechercherOperations(
+    $recherche,
+    $typeFlux,
+    $idCaisseFiltre,
+    $idCategorieFiltre,
+    $statutFiltre,
+    $parPage,
+    ($pageOperations - 1) * $parPage
+);
+$parametresPagination = ['page' => 'operation'];
+foreach ([
+    'recherche' => $recherche,
+    'flux' => $typeFlux,
+    'caisse' => $idCaisseFiltre,
+    'categorie' => $idCategorieFiltre,
+    'statut' => $statutFiltre
+] as $nomParametre => $valeurParametre) {
+    if ($valeurParametre !== '') {
+        $parametresPagination[$nomParametre] = $valeurParametre;
+    }
+}
 $donneesFormulaire = $_SESSION['admin_operation_form'] ?? [];
 unset($_SESSION['admin_operation_form']);
 ?>
@@ -115,7 +149,21 @@ unset($_SESSION['admin_operation_form']);
       <?php endif; ?>
     </table>
   </div>
-  <div class="footer"><p class="pp-footer"><?= count($operations) ?> résultat(s)</p></div>
+  <div class="pagination-operations">
+    <p><?= count($operations) ?> opération(s) affichée(s) sur <?= $totalOperations ?><?= $totalPages > 1 ? ' · page ' . $pageOperations . ' sur ' . $totalPages : '' ?></p>
+    <?php if ($totalPages > 1): ?>
+      <nav aria-label="Pagination des opérations">
+        <?php if ($pageOperations > 1): ?>
+          <?php $parametresPagination['p'] = $pageOperations - 1; ?>
+          <a class="btn-modifier" href="index.php?<?= htmlspecialchars(http_build_query($parametresPagination), ENT_QUOTES, 'UTF-8') ?>">Précédent</a>
+        <?php endif; ?>
+        <?php if ($pageOperations < $totalPages): ?>
+          <?php $parametresPagination['p'] = $pageOperations + 1; ?>
+          <a class="btn-modifier" href="index.php?<?= htmlspecialchars(http_build_query($parametresPagination), ENT_QUOTES, 'UTF-8') ?>">Suivant</a>
+        <?php endif; ?>
+      </nav>
+    <?php endif; ?>
+  </div>
 </div>
 <?php if ($peutCreerOperation): ?>
 <div class="modal-fond" id="modal-operation" role="dialog" aria-modal="true" aria-labelledby="titre-operation">

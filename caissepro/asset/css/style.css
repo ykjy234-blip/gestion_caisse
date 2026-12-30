@@ -3701,8 +3701,7 @@ td.op {
   color: var(--couleur-sortie);
 }
 
-.pagination-transferts,
-.pagination-operations {
+.pagination-transferts {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -3711,23 +3710,50 @@ td.op {
   margin-top: 1rem;
 }
 
-.pagination-transferts p,
-.pagination-operations p {
+.pagination-transferts p {
   margin: 0;
   color: var(--couleur-gris);
 }
 
-.pagination-transferts nav,
-.pagination-operations nav {
+.pagination-transferts nav {
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
 
-.pagination-transferts nav .btn-modifier,
+.pagination-transferts nav .btn-modifier {
+  min-height: 40px;
+  margin: 0;
+}
+
+.pagination-operations {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-top: 1rem;
+}
+
+.pagination-operations p {
+  min-width: 0;
+  margin: 0;
+  color: var(--couleur-gris);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pagination-operations nav {
+  display: flex;
+  min-width: 0;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
 .pagination-operations nav .btn-modifier {
   min-height: 40px;
   margin: 0;
+  white-space: nowrap;
 }
 
 @media screen and (max-width: 768px) {
@@ -3812,14 +3838,16 @@ td.op {
     content: none;
   }
 
-  .pagination-transferts,
-  .pagination-operations {
+  .pagination-transferts {
     align-items: stretch;
   }
 
-  .pagination-transferts nav,
-  .pagination-operations nav {
+  .pagination-transferts nav {
     justify-content: space-between;
+  }
+
+  .pagination-operations {
+    gap: 0.6rem;
   }
 }
 

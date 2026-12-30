@@ -427,10 +427,63 @@ function obtenirOperationParId($idOperation) {
     return $req->fetch(PDO::FETCH_ASSOC) ?: null;
 }
 
-// Cette fonction recherche les opérations selon le motif, la référence, le type de flux, la caisse ou la catégorie.
-function rechercherOperations($recherche = '', $typeFlux = '', $idCaisse = null, $idCategorie = null, $statut = '', $limite = null) {
-    global $connexion;
+function construireFiltresRechercheOperations($recherche, $typeFlux, $idCaisse, $idCategorie, $statut) {
+    $conditions = ['1 = 1'];
+    $params = [];
+    if ($recherche !== '') {
+        $conditions[] = '(o.motif LIKE ? OR o.reference LIKE ?)';
+        $params[] = '%' . $recherche . '%';
+        $params[] = '%' . $recherche . '%';
+    }
+    if ($typeFlux !== '') {
+        $conditions[] = 'COALESCE(o.type_flux, cat.type_flux) = ?';
+        $params[] = $typeFlux;
+    }
+    if ($idCaisse !== null && $idCaisse !== '') {
+        $conditions[] = 'o.id_caisse = ?';
+        $params[] = (int) $idCaisse;
+    }
+    if ($idCategorie !== null && $idCategorie !== '') {
+        $conditions[] = 'o.id_categorie = ?';
+        $params[] = (int) $idCategorie;
+    }
+    if ($statut !== '') {
+        $conditions[] = 'o.statut_de_validation = ?';
+        $params[] = $statut;
+    }
 
+    return [$conditions, $params];
+}
+
+function compterOperationsRecherche($recherche = '', $typeFlux = '', $idCaisse = null, $idCategorie = null, $statut = '') {
+    global $connexion;
+    [$conditions, $params] = construireFiltresRechercheOperations(
+        $recherche,
+        $typeFlux,
+        $idCaisse,
+        $idCategorie,
+        $statut
+    );
+    $req = $connexion->prepare(
+        "SELECT COUNT(DISTINCT o.id_operation)
+         FROM operation o
+         LEFT JOIN categorie cat ON o.id_categorie = cat.id_categorie
+         WHERE " . implode(' AND ', $conditions)
+    );
+    $req->execute($params);
+    return (int) $req->fetchColumn();
+}
+
+// Cette fonction recherche les opérations selon le motif, la référence, le type de flux, la caisse ou la catégorie.
+function rechercherOperations($recherche = '', $typeFlux = '', $idCaisse = null, $idCategorie = null, $statut = '', $limite = null, $offset = 0) {
+    global $connexion;
+    [$conditions, $params] = construireFiltresRechercheOperations(
+        $recherche,
+        $typeFlux,
+        $idCaisse,
+        $idCategorie,
+        $statut
+    );
     $query = "SELECT o.*,
                      ca.nom AS caisse,
                      COALESCE(cat.libelle, CASE o.type_flux
@@ -465,39 +518,12 @@ function rechercherOperations($recherche = '', $typeFlux = '', $idCaisse = null,
                 ON o.saisi_par_role = 'caissier' AND auteur_caissier.id_caissier = o.saisi_par_id
               LEFT JOIN responsable auteur_responsable
                 ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
-              WHERE 1 = 1";
+              WHERE " . implode(' AND ', $conditions) . "
+              ORDER BY o.date_heure DESC, o.id_operation DESC";
 
-    $params = [];
-
-    if ($recherche !== '') {
-        $query .= " AND (o.motif LIKE ? OR o.reference LIKE ?)";
-        $params[] = '%' . $recherche . '%';
-        $params[] = '%' . $recherche . '%';
-    }
-
-    if ($typeFlux !== '') {
-        $query .= " AND COALESCE(o.type_flux, cat.type_flux) = ?";
-        $params[] = $typeFlux;
-    }
-
-    if ($idCaisse !== null && $idCaisse !== '') {
-        $query .= " AND o.id_caisse = ?";
-        $params[] = (int) $idCaisse;
-    }
-
-    if ($idCategorie !== null && $idCategorie !== '') {
-        $query .= " AND o.id_categorie = ?";
-        $params[] = (int) $idCategorie;
-    }
-
-    if ($statut !== '') {
-        $query .= " AND o.statut_de_validation = ?";
-        $params[] = $statut;
-    }
-
-    $query .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
     if ($limite !== null) {
-        $query .= ' LIMIT ' . max(1, min(1000, (int) $limite));
+        $query .= ' LIMIT ' . max(1, min(1000, (int) $limite))
+            . ' OFFSET ' . max(0, (int) $offset);
     }
 
     $req = $connexion->prepare($query);
