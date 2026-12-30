@@ -4,9 +4,9 @@ $donneesFormulaire = $_SESSION['responsable_categorie_form'] ?? [];
 unset($_SESSION['responsable_categorie_form']);
 ?>
 <div class="entete"><div class="titre-tb"><h2><i class="fa-solid fa-tags" aria-hidden="true"></i> Catégories</h2><p class="pp">Libellés et type de flux</p></div></div>
-<section class="flux-container">
+<section class="flux-container categories-responsable-layout">
   <div class="stat liste-categories">
-    <div class="table-categories-wrapper">
+    <div class="table-categories-wrapper table-categories-wrapper-responsable">
     <table class="table-categories">
       <tr><th>Libellé</th><th>Type de flux</th><th>État</th><th>Validées</th><th>En attente</th><th>Rejetées</th><th class="col-total">Total validé</th><th>Actions</th></tr>
       <?php if (!$categories): ?>
