@@ -26,7 +26,16 @@ $nombreCaisses = count($caissesPersonnelles);
   $caisseActive = etatGestionActif($caisse['etat'] ?? null);
   $resume = obtenirResumeCaisse($idCaisse);
   $solde = obtenirSoldeCaisse($idCaisse);
-  $mouvements = obtenirOperationsResponsableFiltrees((int) $_SESSION['id'], '', '', (string) $idCaisse, '', '', '');
+  $mouvements = obtenirOperationsResponsableFiltrees(
+      (int) $_SESSION['id'],
+      '',
+      '',
+      (string) $idCaisse,
+      '',
+      '',
+      '',
+      10
+  );
 ?>
 <?php if (!$caisseActive): ?>
   <p class="modal-info" role="status">Cette caisse a été désactivée par un administrateur. Son historique reste consultable, mais aucune nouvelle opération ne peut y être saisie.</p>
@@ -57,6 +66,7 @@ $nombreCaisses = count($caissesPersonnelles);
 </section>
 <section class="carte-param" aria-labelledby="titre-mouvements">
   <h3 class="param-titre" id="titre-mouvements"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historique des opérations</h3>
+  <p><a class="lien-voir-plus" href="index.php?page=operation&amp;caisse=<?= $idCaisse ?>">Voir l’historique complet &rarr;</a></p>
   <div class="mouvements-defilement">
     <table class="table-mouvements"><tr><th>Référence</th><th>Motif</th><th>Catégorie</th><th>Saisi par</th><th>Date</th><th class="col-montant">Montant</th><th>Statut</th></tr>
       <?php if (!$mouvements): ?>
@@ -107,7 +117,8 @@ $nombreCaisses = count($caissesPersonnelles);
       (string) $idCaisseMulti,
       '',
       '',
-      ''
+      '',
+      10
   );
 ?>
 <div class="modal-fond" id="detail-caisse-<?= $idCaisseMulti ?>" role="dialog" aria-modal="true" aria-labelledby="titre-detail-caisse-<?= $idCaisseMulti ?>">
@@ -115,7 +126,7 @@ $nombreCaisses = count($caissesPersonnelles);
   <section class="modal-carte modal-detail-caisse" aria-label="Détail de la caisse">
     <?php if (!$caisseMultiActive): ?><p class="modal-info" role="status">Cette caisse est inactive. Son historique reste consultable, mais aucune nouvelle opération ne peut y être saisie.</p><?php endif; ?>
     <div class="modal-entete">
-      <div><h3 class="modal-titre" id="titre-detail-caisse-<?= $idCaisseMulti ?>"><?= htmlspecialchars($caisseMulti['nom']) ?></h3><p class="modal-sous-titre"><?= htmlspecialchars($caisseMulti['reference']) ?></p></div>
+      <div><h3 class="modal-titre" id="titre-detail-caisse-<?= $idCaisseMulti ?>"><?= htmlspecialchars($caisseMulti['nom']) ?></h3><p class="modal-sous-titre"><?= htmlspecialchars($caisseMulti['reference']) ?></p><a class="lien-voir-plus" href="index.php?page=operation&amp;caisse=<?= $idCaisseMulti ?>">Voir l’historique complet &rarr;</a></div>
       <a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a>
     </div>
     <div class="modal-stats modal-stats-4">

@@ -225,8 +225,72 @@ function modifierMotDePasseCaissier($idCaissier, $motDePasseActuel, $nouveauMotD
     renouvelerSessionApresChangementMotDePasse();
 }
 
-function obtenirOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $typeFlux = '', $statut = '', $dateDebut = '', $dateFin = '') {
+function construireFiltresOperationsCaisseCaissier($idCaissier, $recherche, $typeFlux, $statut, $dateDebut, $dateFin, $idCaisse) {
+    $conditions = ['c.id_caissier = ?'];
+    $params = [(int) $idCaissier];
+
+    if ($idCaisse !== null && $idCaisse !== '') {
+        $conditions[] = 'c.id_caisse = ?';
+        $params[] = (int) $idCaisse;
+    }
+    if ($recherche !== '') {
+        $conditions[] = '(o.reference LIKE ? OR o.motif LIKE ?)';
+        $params[] = '%' . $recherche . '%';
+        $params[] = '%' . $recherche . '%';
+    }
+    if ($typeFlux !== '') {
+        $conditions[] = 'COALESCE(o.type_flux, cat.type_flux) = ?';
+        $params[] = $typeFlux;
+    }
+    if ($statut !== '') {
+        $conditions[] = 'o.statut_de_validation = ?';
+        $params[] = $statut;
+    }
+    if ($dateDebut !== '') {
+        $conditions[] = 'DATE(o.date_heure) >= ?';
+        $params[] = $dateDebut;
+    }
+    if ($dateFin !== '') {
+        $conditions[] = 'DATE(o.date_heure) <= ?';
+        $params[] = $dateFin;
+    }
+
+    return [$conditions, $params];
+}
+
+function obtenirNombreOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $typeFlux = '', $statut = '', $dateDebut = '', $dateFin = '', $idCaisse = null) {
     global $connexion;
+    [$conditions, $params] = construireFiltresOperationsCaisseCaissier(
+        $idCaissier,
+        $recherche,
+        $typeFlux,
+        $statut,
+        $dateDebut,
+        $dateFin,
+        $idCaisse
+    );
+    $req = $connexion->prepare(
+        "SELECT COUNT(DISTINCT o.id_operation)
+         FROM caisse c
+         INNER JOIN operation o ON o.id_caisse = c.id_caisse
+         LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+         WHERE " . implode(' AND ', $conditions)
+    );
+    $req->execute($params);
+    return (int) $req->fetchColumn();
+}
+
+function obtenirOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $typeFlux = '', $statut = '', $dateDebut = '', $dateFin = '', $idCaisse = null, $limite = null, $offset = 0) {
+    global $connexion;
+    [$conditions, $params] = construireFiltresOperationsCaisseCaissier(
+        $idCaissier,
+        $recherche,
+        $typeFlux,
+        $statut,
+        $dateDebut,
+        $dateFin,
+        $idCaisse
+    );
     $sql = "SELECT o.*, ca.nom AS caisse, ca.reference AS reference_caisse,
                    CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
                         ELSE COALESCE(cat.libelle, CASE o.type_flux
@@ -261,31 +325,12 @@ function obtenirOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $t
               ON o.saisi_par_role = 'caissier' AND auteur_caissier.id_caissier = o.saisi_par_id
             LEFT JOIN responsable auteur_responsable
               ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
-            WHERE c.id_caissier = ?
-              ";
-    $params = [(int) $idCaissier];
-    if ($recherche !== '') {
-        $sql .= " AND (o.reference LIKE ? OR o.motif LIKE ?)";
-        $params[] = '%' . $recherche . '%';
-        $params[] = '%' . $recherche . '%';
+            WHERE " . implode(' AND ', $conditions) . "
+            ORDER BY o.date_heure DESC, o.id_operation DESC";
+    if ($limite !== null) {
+        $sql .= ' LIMIT ' . max(1, min(1000, (int) $limite))
+            . ' OFFSET ' . max(0, (int) $offset);
     }
-    if ($typeFlux !== '') {
-        $sql .= " AND COALESCE(o.type_flux, cat.type_flux) = ?";
-        $params[] = $typeFlux;
-    }
-    if ($statut !== '') {
-        $sql .= " AND o.statut_de_validation = ?";
-        $params[] = $statut;
-    }
-    if ($dateDebut !== '') {
-        $sql .= " AND DATE(o.date_heure) >= ?";
-        $params[] = $dateDebut;
-    }
-    if ($dateFin !== '') {
-        $sql .= " AND DATE(o.date_heure) <= ?";
-        $params[] = $dateFin;
-    }
-    $sql .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
     $req = $connexion->prepare($sql);
     $req->execute($params);
     return $req->fetchAll(PDO::FETCH_ASSOC);

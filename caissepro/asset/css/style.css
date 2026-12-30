@@ -3701,7 +3701,8 @@ td.op {
   color: var(--couleur-sortie);
 }
 
-.pagination-transferts {
+.pagination-transferts,
+.pagination-operations {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -3710,18 +3711,21 @@ td.op {
   margin-top: 1rem;
 }
 
-.pagination-transferts p {
+.pagination-transferts p,
+.pagination-operations p {
   margin: 0;
   color: var(--couleur-gris);
 }
 
-.pagination-transferts nav {
+.pagination-transferts nav,
+.pagination-operations nav {
   display: flex;
   align-items: center;
   gap: 0.6rem;
 }
 
-.pagination-transferts nav .btn-modifier {
+.pagination-transferts nav .btn-modifier,
+.pagination-operations nav .btn-modifier {
   min-height: 40px;
   margin: 0;
 }
@@ -3808,11 +3812,13 @@ td.op {
     content: none;
   }
 
-  .pagination-transferts {
+  .pagination-transferts,
+  .pagination-operations {
     align-items: stretch;
   }
 
-  .pagination-transferts nav {
+  .pagination-transferts nav,
+  .pagination-operations nav {
     justify-content: space-between;
   }
 }

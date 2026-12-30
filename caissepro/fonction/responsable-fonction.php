@@ -383,8 +383,74 @@ function modifierMotDePasseResponsable($idResponsable, $motDePasseActuel, $nouve
     renouvelerSessionApresChangementMotDePasse();
 }
 
-function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $typeFlux = '', $idCaisse = '', $idCategorie = '', $statut = '', $idCaissier = '') {
+function construireFiltresOperationsResponsable($idResponsable, $recherche, $typeFlux, $idCaisse, $idCategorie, $statut, $idCaissier) {
+    $conditions = ['c.id_responsable = ?'];
+    $params = [(int) $idResponsable];
+
+    if ($recherche !== '') {
+        $conditions[] = '(o.reference LIKE ? OR o.motif LIKE ?)';
+        $params[] = '%' . $recherche . '%';
+        $params[] = '%' . $recherche . '%';
+    }
+    if ($typeFlux !== '') {
+        $conditions[] = 'COALESCE(o.type_flux, cat.type_flux) = ?';
+        $params[] = $typeFlux;
+    }
+    if ($idCaisse !== '') {
+        $conditions[] = 'o.id_caisse = ?';
+        $params[] = (int) $idCaisse;
+    }
+    if ($idCategorie !== '') {
+        $conditions[] = 'o.id_categorie = ?';
+        $params[] = (int) $idCategorie;
+    }
+    if ($statut !== '') {
+        $conditions[] = 'o.statut_de_validation = ?';
+        $params[] = $statut;
+    }
+    if ($idCaissier !== '') {
+        $conditions[] = 'o.id_caisse IN (
+            SELECT c.id_caisse FROM caisse c WHERE c.id_caissier = ?
+        )';
+        $params[] = (int) $idCaissier;
+    }
+
+    return [$conditions, $params];
+}
+
+function obtenirNombreOperationsResponsableFiltrees($idResponsable, $recherche = '', $typeFlux = '', $idCaisse = '', $idCategorie = '', $statut = '', $idCaissier = '') {
     global $connexion;
+    [$conditions, $params] = construireFiltresOperationsResponsable(
+        $idResponsable,
+        $recherche,
+        $typeFlux,
+        $idCaisse,
+        $idCategorie,
+        $statut,
+        $idCaissier
+    );
+    $req = $connexion->prepare(
+        "SELECT COUNT(DISTINCT o.id_operation)
+         FROM caisse c
+         INNER JOIN operation o ON o.id_caisse = c.id_caisse
+         LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+         WHERE " . implode(' AND ', $conditions)
+    );
+    $req->execute($params);
+    return (int) $req->fetchColumn();
+}
+
+function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $typeFlux = '', $idCaisse = '', $idCategorie = '', $statut = '', $idCaissier = '', $limite = null, $offset = 0) {
+    global $connexion;
+    [$conditions, $params] = construireFiltresOperationsResponsable(
+        $idResponsable,
+        $recherche,
+        $typeFlux,
+        $idCaisse,
+        $idCategorie,
+        $statut,
+        $idCaissier
+    );
     $sql = "SELECT o.*, c.id_responsable AS id_responsable_caisse,
                    c.id_caissier AS id_caissier_caisse,
                    ca.nom AS caisse, ca.reference AS reference_caisse,
@@ -431,37 +497,12 @@ function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $
               ON o.saisi_par_role = 'caissier' AND auteur_caissier.id_caissier = o.saisi_par_id
             LEFT JOIN responsable auteur_responsable
               ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
-            WHERE c.id_responsable = ?";
-    $params = [(int) $idResponsable];
-
-    if ($recherche !== '') {
-        $sql .= " AND (o.reference LIKE ? OR o.motif LIKE ?)";
-        $params[] = '%' . $recherche . '%';
-        $params[] = '%' . $recherche . '%';
+            WHERE " . implode(' AND ', $conditions) . "
+            ORDER BY o.date_heure DESC, o.id_operation DESC";
+    if ($limite !== null) {
+        $sql .= ' LIMIT ' . max(1, min(1000, (int) $limite))
+            . ' OFFSET ' . max(0, (int) $offset);
     }
-    if ($typeFlux !== '') {
-        $sql .= " AND COALESCE(o.type_flux, cat.type_flux) = ?";
-        $params[] = $typeFlux;
-    }
-    if ($idCaisse !== '') {
-        $sql .= " AND o.id_caisse = ?";
-        $params[] = (int) $idCaisse;
-    }
-    if ($idCategorie !== '') {
-        $sql .= " AND o.id_categorie = ?";
-        $params[] = (int) $idCategorie;
-    }
-    if ($statut !== '') {
-        $sql .= " AND o.statut_de_validation = ?";
-        $params[] = $statut;
-    }
-    if ($idCaissier !== '') {
-        $sql .= " AND o.id_caisse IN (
-            SELECT c.id_caisse FROM caisse c WHERE c.id_caissier = ?
-        )";
-        $params[] = (int) $idCaissier;
-    }
-    $sql .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
     $req = $connexion->prepare($sql);
     $req->execute($params);
     return $req->fetchAll(PDO::FETCH_ASSOC);

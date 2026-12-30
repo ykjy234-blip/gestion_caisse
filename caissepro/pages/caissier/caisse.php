@@ -7,10 +7,18 @@ $caisseUnique = $nombreCaisses === 1 ? $caisses[0] : null;
 $caisseUniqueActive = $caisseUnique ? etatGestionActif($caisseUnique['etat'] ?? null) : false;
 $resumeUnique = $caisseUnique ? obtenirResumeCaisse((int) $caisseUnique['id_caisse']) : null;
 $soldeUnique = $caisseUnique ? obtenirSoldeCaisse((int) $caisseUnique['id_caisse']) : 0;
-$mouvements = $caisseUnique ? obtenirOperationsCaisseCaissierFiltres((int) $_SESSION['id']) : [];
-if ($caisseUnique) {
-    $mouvements = array_values(array_filter($mouvements, static fn($operation) => (int) $operation['id_caisse'] === (int) $caisseUnique['id_caisse']));
-}
+$mouvements = $caisseUnique
+    ? obtenirOperationsCaisseCaissierFiltres(
+        (int) $_SESSION['id'],
+        '',
+        '',
+        '',
+        '',
+        '',
+        (int) $caisseUnique['id_caisse'],
+        10
+    )
+    : [];
 ?>
 <div class="entete">
   <div class="titre-tb">
@@ -52,6 +60,7 @@ if ($caisseUnique) {
 </section>
 <section class="carte-param" aria-labelledby="titre-mouvements">
   <h3 class="param-titre" id="titre-mouvements"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historique des opérations</h3>
+  <p><a class="lien-voir-plus" href="index.php?page=operation&amp;caisse=<?= (int) $caisseUnique['id_caisse'] ?>">Voir l’historique complet &rarr;</a></p>
   <div class="mouvements-defilement"><table class="table-mouvements"><tr><th>Référence</th><th>Motif</th><th>Catégorie</th><th>Auteur</th><th>Date</th><th class="col-montant">Montant</th><th>Statut</th></tr>
     <?php if (!$mouvements): ?>
       <tr><td colspan="7">Aucun mouvement.</td></tr>
@@ -92,14 +101,22 @@ if ($caisseUnique) {
   $idCaisseMulti = (int) $caisseMulti['id_caisse'];
   $resumeMulti = obtenirResumeCaisse($idCaisseMulti);
   $soldeMulti = obtenirSoldeCaisse($idCaisseMulti);
-  $operationsMulti = obtenirOperationsCaisseCaissierFiltres((int) $_SESSION['id']);
-  $operationsMulti = array_values(array_filter($operationsMulti, static fn($operation) => (int) $operation['id_caisse'] === $idCaisseMulti));
+  $operationsMulti = obtenirOperationsCaisseCaissierFiltres(
+      (int) $_SESSION['id'],
+      '',
+      '',
+      '',
+      '',
+      '',
+      $idCaisseMulti,
+      10
+  );
 ?>
 <div class="modal-fond" id="detail-caisse-<?= $idCaisseMulti ?>" role="dialog" aria-modal="true" aria-labelledby="titre-detail-caisse-<?= $idCaisseMulti ?>">
   <a class="modal-arriere" href="#fermer" aria-label="Fermer"></a>
   <section class="modal-carte modal-caisse-caissier modal-detail-caisse">
     <?php if (!etatGestionActif($caisseMulti['etat'] ?? null)): ?><p class="modal-info" role="status">Cette caisse est inactive. Son historique reste consultable, mais aucune nouvelle opération ne peut y être saisie.</p><?php endif; ?>
-    <div class="modal-entete"><div><h3 class="modal-titre" id="titre-detail-caisse-<?= $idCaisseMulti ?>"><?= htmlspecialchars($caisseMulti['nom']) ?></h3><p class="modal-sous-titre"><?= htmlspecialchars($caisseMulti['reference']) ?></p></div><a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a></div>
+    <div class="modal-entete"><div><h3 class="modal-titre" id="titre-detail-caisse-<?= $idCaisseMulti ?>"><?= htmlspecialchars($caisseMulti['nom']) ?></h3><p class="modal-sous-titre"><?= htmlspecialchars($caisseMulti['reference']) ?></p><a class="lien-voir-plus" href="index.php?page=operation&amp;caisse=<?= $idCaisseMulti ?>">Voir l’historique complet &rarr;</a></div><a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a></div>
     <div class="modal-stats"><div class="modal-stat"><span class="modal-stat-label">Solde actuel</span><span class="modal-stat-valeur"><?= number_format((float) $soldeMulti, 0, ',', '&nbsp;') ?> FCFA</span></div><div class="modal-stat"><span class="modal-stat-label">Entrées</span><span class="modal-stat-valeur valeur-entree"><?= number_format((float) $resumeMulti['total_entrees'], 0, ',', '&nbsp;') ?> FCFA</span></div><div class="modal-stat"><span class="modal-stat-label">Sorties</span><span class="modal-stat-valeur valeur-sortie"><?= number_format((float) $resumeMulti['total_sorties'], 0, ',', '&nbsp;') ?> FCFA</span></div></div>
     <div class="mouvements-defilement"><table class="table-mouvements"><tr><th>Référence</th><th>Motif</th><th>Type</th><th>Auteur</th><th>Date</th><th>Montant</th><th>Statut</th></tr>
     <?php foreach ($operationsMulti as $operation): $entree = operationHistoriqueEstEntrante($operation); $referenceTransfert = referenceTransfertHistorique($operation); ?>

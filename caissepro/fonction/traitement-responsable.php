@@ -170,7 +170,7 @@ try {
         );
         $notificationsEnregistrees = false;
     }
-    if (!$notificationsEnregistrees && isset($_SESSION['message_succes'])) {
+    if ($notificationsEnregistrees === false && isset($_SESSION['message_succes'])) {
         $_SESSION['message_succes'] .= ' Attention : une notification n’a pas pu être enregistrée.';
     }
 } catch (Throwable $erreur) {

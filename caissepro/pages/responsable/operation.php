@@ -10,11 +10,22 @@ $caisseParam = $_GET['caisse'] ?? '';
 $idCaisseFiltre = is_string($caisseParam) && ctype_digit($caisseParam) ? $caisseParam : '';
 $categorieParam = $_GET['categorie'] ?? '';
 $idCategorieFiltre = is_string($categorieParam) && ctype_digit($categorieParam) ? $categorieParam : '';
+$caissierParam = $_GET['caissier'] ?? '';
+$idCaissierFiltre = is_string($caissierParam)
+    && ctype_digit($caissierParam)
+    && (int) $caissierParam > 0
+    ? (int) $caissierParam
+    : '';
 $statutParam = $_GET['statut'] ?? '';
 $statutFiltre = is_string($statutParam)
     && in_array($statutParam, ['en attente', 'valider', 'rejeter'], true)
     ? $statutParam
     : '';
+$pageParam = isset($_GET['p']) && is_scalar($_GET['p'])
+    ? filter_var($_GET['p'], FILTER_VALIDATE_INT)
+    : 1;
+$pageOperations = max(1, $pageParam === false ? 1 : $pageParam);
+$parPage = 20;
 $caisses = obtenirCaissesResponsable((int) $_SESSION['id']);
 $caissesActives = array_values(array_filter(
     $caisses,
@@ -23,10 +34,30 @@ $caissesActives = array_values(array_filter(
 $categories = obtenirCategoriesResponsable((int) $_SESSION['id']);
 $categoriesActives = obtenirCategoriesResponsable((int) $_SESSION['id'], 'actif');
 $peutCreerOperation = $caissesActives && $categoriesActives;
+$totalOperations = obtenirNombreOperationsResponsableFiltrees(
+    (int) $_SESSION['id'], $recherche, $typeFlux, $idCaisseFiltre,
+    $idCategorieFiltre, $statutFiltre, $idCaissierFiltre
+);
+$totalPages = max(1, (int) ceil($totalOperations / $parPage));
+$pageOperations = min($pageOperations, $totalPages);
 $operations = obtenirOperationsResponsableFiltrees(
     (int) $_SESSION['id'], $recherche, $typeFlux, $idCaisseFiltre,
-    $idCategorieFiltre, $statutFiltre
+    $idCategorieFiltre, $statutFiltre, $idCaissierFiltre,
+    $parPage, ($pageOperations - 1) * $parPage
 );
+$parametresPagination = ['page' => 'operation'];
+foreach ([
+    'recherche' => $recherche,
+    'flux' => $typeFlux,
+    'caisse' => $idCaisseFiltre,
+    'categorie' => $idCategorieFiltre,
+    'statut' => $statutFiltre,
+    'caissier' => $idCaissierFiltre
+] as $nomParametre => $valeurParametre) {
+    if ($valeurParametre !== '') {
+        $parametresPagination[$nomParametre] = $valeurParametre;
+    }
+}
 $donneesFormulaire = $_SESSION['responsable_operation_form'] ?? [];
 unset($_SESSION['responsable_operation_form']);
 ?>
@@ -41,6 +72,7 @@ unset($_SESSION['responsable_operation_form']);
   <div class="bloc-entete">
     <form class="entete-op" method="get" action="">
       <input type="hidden" name="page" value="operation">
+      <?php if ($idCaissierFiltre !== ''): ?><input type="hidden" name="caissier" value="<?= $idCaissierFiltre ?>"><?php endif; ?>
       <input class="recherche-motif" type="text" id="recherche" name="recherche" value="<?= htmlspecialchars($recherche) ?>" placeholder="Recherchez un motif ou une référence">
       <select name="flux" id="filtre-flux" class="recherche-motif">
         <option value="">Tous les flux</option>
@@ -66,7 +98,7 @@ unset($_SESSION['responsable_operation_form']);
         <option value="rejeter" <?= $statutFiltre === 'rejeter' ? 'selected' : '' ?>>Rejetée</option>
       </select>
       <button type="submit" class="btn-modifier">Filtrer</button>
-      <a class="btn-modifier" href="index.php?page=operation">Réinitialiser</a>
+      <a class="btn-modifier" href="index.php?page=operation<?= $idCaissierFiltre !== '' ? '&amp;caissier=' . $idCaissierFiltre : '' ?>">Réinitialiser</a>
     </form>
   </div>
   <div class="operation-op">
@@ -107,7 +139,21 @@ unset($_SESSION['responsable_operation_form']);
       <?php endforeach; endif; ?>
     </table>
   </div>
-  <div class="footer"><p class="pp-footer"><?= count($operations) ?> résultat(s)</p></div>
+  <div class="pagination-operations">
+    <p><?= count($operations) ?> opération(s) affichée(s) sur <?= $totalOperations ?><?= $totalPages > 1 ? ' · page ' . $pageOperations . ' sur ' . $totalPages : '' ?></p>
+    <?php if ($totalPages > 1): ?>
+      <nav aria-label="Pagination des opérations">
+        <?php if ($pageOperations > 1): ?>
+          <?php $parametresPagination['p'] = $pageOperations - 1; ?>
+          <a class="btn-modifier" href="index.php?<?= htmlspecialchars(http_build_query($parametresPagination), ENT_QUOTES, 'UTF-8') ?>">Précédent</a>
+        <?php endif; ?>
+        <?php if ($pageOperations < $totalPages): ?>
+          <?php $parametresPagination['p'] = $pageOperations + 1; ?>
+          <a class="btn-modifier" href="index.php?<?= htmlspecialchars(http_build_query($parametresPagination), ENT_QUOTES, 'UTF-8') ?>">Suivant</a>
+        <?php endif; ?>
+      </nav>
+    <?php endif; ?>
+  </div>
 </div>
 <?php if ($peutCreerOperation): ?>
 <div class="modal-fond" id="modal-operation" role="dialog" aria-modal="true" aria-labelledby="titre-operation">

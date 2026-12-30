@@ -43,7 +43,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background-image: url("/caissepro/asset/img/sidebar-nav-bg.svg");
+  background-image: url("../img/sidebar-nav-bg.svg");
   background-position: center;
   background-size: cover;
   clip-path: inset(0);
@@ -511,7 +511,7 @@
 
 .main-content {
   background-color: #eff5ff;
-  background-image: url("/caissepro/asset/img/dashboard-main-bg.svg");
+  background-image: url("../img/dashboard-main-bg.svg");
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;

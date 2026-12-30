@@ -334,7 +334,7 @@ try {
         );
         $notificationsEnregistrees = false;
     }
-    if (!$notificationsEnregistrees) {
+    if ($notificationsEnregistrees === false) {
         $messageSucces .= ' Attention : une notification n’a pas pu être enregistrée.';
     }
     $_SESSION['message_succes'] = $messageSucces;

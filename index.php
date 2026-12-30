@@ -112,7 +112,7 @@ function e($valeur): string
         </form>
       </div>
     </div>
-    <script src="/caissepro/asset/js/visibilite_password.js"></script>
+    <script src="<?= caisseproUrl('asset/js/visibilite_password.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/notifications.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/animations.js') ?>?v=<?= filemtime(__DIR__ . '/caissepro/asset/js/animations.js') ?>"></script>
     <script src="<?= caisseproUrl('asset/js/connexion.js') ?>?v=<?= filemtime(__DIR__ . '/caissepro/asset/js/connexion.js') ?>"></script>

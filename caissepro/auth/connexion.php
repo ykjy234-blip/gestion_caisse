@@ -1,24 +1,6 @@
 
 <?php
 
-function initialiserTentativesConnexion() {
-    global $connexion;
-
-    $connexion->exec(
-        "CREATE TABLE IF NOT EXISTS login_attempts (
-            scope VARCHAR(10) NOT NULL,
-            identifier VARCHAR(255) NOT NULL,
-            ip_address VARCHAR(45) NOT NULL,
-            failed_attempts INT UNSIGNED NOT NULL DEFAULT 0,
-            first_attempt_at DATETIME NOT NULL,
-            last_attempt_at DATETIME NOT NULL,
-            locked_until DATETIME NULL,
-            PRIMARY KEY (scope, identifier, ip_address),
-            KEY idx_login_attempts_last_attempt (last_attempt_at)
-         ) ENGINE=InnoDB"
-    );
-}
-
 function normaliserIdentifiantConnexion($email) {
     return mb_substr(mb_strtolower(trim((string) $email), 'UTF-8'), 0, 255, 'UTF-8');
 }
@@ -28,13 +10,18 @@ function obtenirIpConnexion() {
     return filter_var($ip, FILTER_VALIDATE_IP) !== false ? $ip : '0.0.0.0';
 }
 
-function obtenirEtatTentativesConnexion($email, $ip) {
+function purgerTentativesConnexionExpirees() {
     global $connexion;
 
-    $connexion->exec(
+    $req = $connexion->prepare(
         "DELETE FROM login_attempts
-         WHERE last_attempt_at < " . $connexion->quote(date('Y-m-d H:i:s', time() - 900))
+         WHERE last_attempt_at < ?"
     );
+    $req->execute([date('Y-m-d H:i:s', time() - 900)]);
+}
+
+function obtenirEtatTentativesConnexion($email, $ip) {
+    global $connexion;
 
     $req = $connexion->prepare(
         "SELECT scope, failed_attempts, locked_until
@@ -147,8 +134,6 @@ function reinitialiserTentativesConnexion($email, $ip) {
     $req->execute([$email, $ip]);
 }
 
-initialiserTentativesConnexion();
-
 // Consomme une notification d'expiration uniquement lors de son affichage sur la connexion.
 if (isset($_SESSION['session_expired_message'])) {
     $erreur_msg = $_SESSION['session_expired_message'];
@@ -191,6 +176,7 @@ if (isset($_POST['valider'])) {
         $user_email = normaliserIdentifiantConnexion($_POST['email']);
         $user_password = $_POST['password'];
         $ipConnexion = obtenirIpConnexion();
+        purgerTentativesConnexionExpirees();
         $etatTentatives = obtenirEtatTentativesConnexion($user_email, $ipConnexion);
 
         if ($etatTentatives['email_ip']['locked'] || $etatTentatives['ip']['locked']) {

@@ -2002,17 +2002,28 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
         sort($caissesAVerrouiller);
         $placeholdersCaisses = implode(', ', array_fill(0, count($caissesAVerrouiller), '?'));
         $req = $connexion->prepare(
-            "SELECT c.id_caisse FROM caisse c
+            "SELECT c.id_caisse, c.id_caissier, c.id_responsable FROM caisse c
              WHERE c.id_caisse IN ($placeholdersCaisses)" . conditionEtatGestion('c', 'actif') . "
              ORDER BY c.id_caisse FOR UPDATE"
         );
         $req->execute($caissesAVerrouiller);
-        $caissesVerrouillees = array_map('intval', $req->fetchAll(PDO::FETCH_COLUMN));
-        if (!in_array($idCaisse, $caissesVerrouillees, true)) {
+        $caissesVerrouillees = [];
+        foreach ($req->fetchAll(PDO::FETCH_ASSOC) as $caisseVerrouillee) {
+            $caissesVerrouillees[(int) $caisseVerrouillee['id_caisse']] = $caisseVerrouillee;
+        }
+        if (!isset($caissesVerrouillees[$idCaisse])) {
             throw new InvalidArgumentException('La caisse sélectionnée n’existe pas ou est inactive.');
         }
-        if ($idCaisseSource !== null && !in_array($idCaisseSource, $caissesVerrouillees, true)) {
+        if ($idCaisseSource !== null && !isset($caissesVerrouillees[$idCaisseSource])) {
             throw new InvalidArgumentException('La caisse source sélectionnée n’existe pas ou est inactive.');
+        }
+        if ($role === 'caissier'
+            && (int) $caissesVerrouillees[$idCaisse]['id_caissier'] !== $idCaissier) {
+            throw new RuntimeException('Vous ne pouvez saisir une opération que dans votre caisse.');
+        }
+        if ($role === 'responsable'
+            && (int) $caissesVerrouillees[$idCaisse]['id_responsable'] !== $idResponsable) {
+            throw new RuntimeException('Cette caisse ne vous appartient pas et n’est pas sous votre supervision.');
         }
 
         $req = $connexion->prepare(
@@ -3497,7 +3508,7 @@ function caisseproInsererNotification($role, $idUtilisateur, $typeEvenement, $ti
         return false;
     }
     if (!caisseproNotificationPreferenceActive($role, $idUtilisateur, $typeEvenement)) {
-        return false;
+        return null;
     }
     if (mb_strlen($titre, 'UTF-8') > 160
         || mb_strlen($message, 'UTF-8') > 500
@@ -3534,7 +3545,7 @@ function caisseproInsererNotification($role, $idUtilisateur, $typeEvenement, $ti
         !empty($metadonnees['id_utilisateur_cible']) ? (int) $metadonnees['id_utilisateur_cible'] : null,
         $cleEvenement
     ]);
-    return $req->rowCount() > 0;
+    return $req->rowCount() > 0 ? true : null;
 }
 
 function caisseproExecuterNotificationsApresSucces($contexte, callable $traitement) {
@@ -3680,11 +3691,10 @@ function caisseproEnvoyerNotificationsDestinataires(
             '[CaissePro] Notification sans destinataire; contexte=' . $contexte
             . '; type=' . $type . '; clé=' . $cleEvenement
         );
-        return false;
+        return null;
     }
 
     $metadonnees = caisseproMetadonneesAuteurNotification($roleAuteur, $idAuteur, $metadonnees);
-    $nombreInserees = 0;
     $destinatairesSansInsertion = [];
     $transactionReussie = caisseproExecuterNotificationsApresSucces($contexte, static function () use (
         $destinataires,
@@ -3695,7 +3705,6 @@ function caisseproEnvoyerNotificationsDestinataires(
         $metadonnees,
         $idTransfert,
         $contexte,
-        &$nombreInserees,
         &$destinatairesSansInsertion
     ) {
         foreach ($destinataires as $destinataire) {
@@ -3727,9 +3736,7 @@ function caisseproEnvoyerNotificationsDestinataires(
                 );
                 throw $erreur;
             }
-            if ($inseree) {
-                $nombreInserees++;
-            } else {
+            if ($inseree === false) {
                 $destinatairesSansInsertion[] =
                     $destinataire['role'] . ':' . (int) $destinataire['id'];
             }
@@ -3744,16 +3751,6 @@ function caisseproEnvoyerNotificationsDestinataires(
             '[CaissePro] Notifications non créées pour certains destinataires; contexte=' . $contexte
             . '; type=' . $type . '; clé=' . $cleEvenement
             . '; destinataires=' . implode(',', $destinatairesSansInsertion)
-        );
-    }
-    if ($nombreInserees === 0) {
-        error_log(
-            '[CaissePro] Aucune notification persistée; contexte=' . $contexte
-            . '; type=' . $type . '; clé=' . $cleEvenement
-            . '; destinataires=' . implode(',', array_map(
-                static fn($destinataire) => $destinataire['role'] . ':' . (int) $destinataire['id'],
-                $destinataires
-            ))
         );
         return false;
     }
@@ -5338,6 +5335,11 @@ function obtenirOperationsRecentes($limite = 10) {
          WHERE NOT EXISTS (
              SELECT 1 FROM transfert_caisse t
              WHERE t.id_operation_entree = o.id_operation
+         )
+           AND NOT EXISTS (
+              SELECT 1 FROM transfert_caisse t
+              WHERE t.id_operation_sortie = o.id_operation
+                AND t.id_operation_depense IS NOT NULL
          )
          ORDER BY o.date_heure DESC, o.id_operation DESC
          LIMIT " . $limite
