@@ -1556,6 +1556,13 @@ function supprimerElementSansOperations($type, $id) {
             );
         }
 
+        if (in_array($type, ['administrateur', 'caissier', 'responsable'], true)
+            && caisseproUtilisateurReferenceDansNotifications($type, $id)) {
+            throw new RuntimeException(
+                'Cet utilisateur est référencé par des notifications historiques. Désactivez-le plutôt que de le supprimer.'
+            );
+        }
+
         $req = $connexion->prepare(
             "DELETE FROM `{$element['table']}` WHERE `{$element['cle']}` = ?"
         );
@@ -3521,6 +3528,79 @@ function caisseproNotificationPreferenceActive($role, $idUtilisateur, $typeEvene
         : (int) $active === 1;
 }
 
+function caisseproConfigurationUtilisateurNotification($role) {
+    $tables = [
+        'administrateur' => ['table' => 'administrateur', 'cle' => 'id_admin'],
+        'responsable' => ['table' => 'responsable', 'cle' => 'id_responsable'],
+        'caissier' => ['table' => 'caissier', 'cle' => 'id_caissier']
+    ];
+    if (!isset($tables[$role])) {
+        throw new InvalidArgumentException('Rôle utilisateur invalide pour une notification.');
+    }
+
+    return $tables[$role];
+}
+
+function caisseproNotificationUtilisateurExiste($role, $idUtilisateur) {
+    global $connexion;
+
+    $idUtilisateur = filter_var($idUtilisateur, FILTER_VALIDATE_INT);
+    if ($idUtilisateur === false || $idUtilisateur <= 0) {
+        throw new InvalidArgumentException('Identifiant de destinataire de notification invalide.');
+    }
+
+    $utilisateur = caisseproConfigurationUtilisateurNotification($role);
+    $req = $connexion->prepare(
+        "SELECT `{$utilisateur['cle']}` FROM `{$utilisateur['table']}`
+         WHERE `{$utilisateur['cle']}` = ? FOR UPDATE"
+    );
+    $req->execute([$idUtilisateur]);
+    return $req->fetchColumn() !== false;
+}
+
+function caisseproUtilisateurReferenceDansNotifications($role, $idUtilisateur) {
+    global $connexion;
+
+    $idUtilisateur = filter_var($idUtilisateur, FILTER_VALIDATE_INT);
+    if ($idUtilisateur === false || $idUtilisateur <= 0) {
+        throw new InvalidArgumentException('Identifiant utilisateur invalide.');
+    }
+    caisseproConfigurationUtilisateurNotification($role);
+    if (!caisseproTableDisponible('caissepro_notification')) {
+        return false;
+    }
+
+    $colonnes = $connexion->query('SHOW COLUMNS FROM caissepro_notification')
+        ->fetchAll(PDO::FETCH_COLUMN);
+    foreach (['role_destinataire', 'id_destinataire', 'role_utilisateur_cible', 'id_utilisateur_cible'] as $colonne) {
+        if (!in_array($colonne, $colonnes, true)) {
+            throw new RuntimeException(
+                'Le schéma des notifications ne permet pas de vérifier les références utilisateur.'
+            );
+        }
+    }
+
+    $req = $connexion->prepare(
+        "SELECT id_notification
+         FROM caissepro_notification
+         WHERE role_destinataire = ? AND id_destinataire = ?
+         LIMIT 1 FOR UPDATE"
+    );
+    $req->execute([$role, $idUtilisateur]);
+    if ($req->fetchColumn() !== false) {
+        return true;
+    }
+
+    $req = $connexion->prepare(
+        "SELECT id_notification
+         FROM caissepro_notification
+         WHERE role_utilisateur_cible = ? AND id_utilisateur_cible = ?
+         LIMIT 1 FOR UPDATE"
+    );
+    $req->execute([$role, $idUtilisateur]);
+    return $req->fetchColumn() !== false;
+}
+
 function caisseproInsererNotification($role, $idUtilisateur, $typeEvenement, $titre, $message, $cleEvenement, $idOperation = null, $idTransfert = null, array $metadonnees = []) {
     global $connexion;
 
@@ -3536,6 +3616,29 @@ function caisseproInsererNotification($role, $idUtilisateur, $typeEvenement, $ti
     if (!caisseproNotificationPreferenceActive($role, $idUtilisateur, $typeEvenement)) {
         return null;
     }
+    if (!caisseproNotificationUtilisateurExiste($role, $idUtilisateur)) {
+        error_log(
+            '[CaissePro] Notification non insérée : destinataire inexistant; destinataire='
+            . $role . ':' . (int) $idUtilisateur . '; type=' . $typeEvenement
+            . '; clé=' . $cleEvenement
+        );
+        return false;
+    }
+
+    $roleCible = $metadonnees['role_utilisateur_cible'] ?? null;
+    $idCible = $metadonnees['id_utilisateur_cible'] ?? null;
+    if (($roleCible === null) !== ($idCible === null)) {
+        throw new InvalidArgumentException('Le rôle et l’identifiant de la cible doivent être fournis ensemble.');
+    }
+    if ($roleCible !== null && !caisseproNotificationUtilisateurExiste($roleCible, $idCible)) {
+        error_log(
+            '[CaissePro] Notification non insérée : utilisateur cible inexistant; cible='
+            . $roleCible . ':' . (int) $idCible . '; type=' . $typeEvenement
+            . '; clé=' . $cleEvenement
+        );
+        return false;
+    }
+
     if (mb_strlen($titre, 'UTF-8') > 160
         || mb_strlen($message, 'UTF-8') > 500
         || strlen($cleEvenement) > 120) {
@@ -3565,10 +3668,8 @@ function caisseproInsererNotification($role, $idUtilisateur, $typeEvenement, $ti
         isset($metadonnees['auteur_nom']) ? mb_substr((string) $metadonnees['auteur_nom'], 0, 160, 'UTF-8') : null,
         !empty($metadonnees['id_caisse']) ? (int) $metadonnees['id_caisse'] : null,
         !empty($metadonnees['id_categorie']) ? (int) $metadonnees['id_categorie'] : null,
-        in_array($metadonnees['role_utilisateur_cible'] ?? null, ['administrateur', 'responsable', 'caissier'], true)
-            ? $metadonnees['role_utilisateur_cible']
-            : null,
-        !empty($metadonnees['id_utilisateur_cible']) ? (int) $metadonnees['id_utilisateur_cible'] : null,
+        $roleCible,
+        $idCible !== null ? (int) $idCible : null,
         $cleEvenement
     ]);
     return $req->rowCount() > 0 ? true : null;
@@ -3672,16 +3773,9 @@ function caisseproObtenirUtilisateursActifsCaisse($role, $idCaisse) {
 function caisseproNomUtilisateurNotification($role, $idUtilisateur) {
     global $connexion;
 
-    $tables = [
-        'administrateur' => ['table' => 'administrateur', 'cle' => 'id_admin'],
-        'responsable' => ['table' => 'responsable', 'cle' => 'id_responsable'],
-        'caissier' => ['table' => 'caissier', 'cle' => 'id_caissier']
-    ];
-    if (!isset($tables[$role])) {
-        throw new InvalidArgumentException('Rôle utilisateur invalide pour l’auteur de notification.');
-    }
-    $table = $tables[$role]['table'];
-    $cle = $tables[$role]['cle'];
+    $utilisateur = caisseproConfigurationUtilisateurNotification($role);
+    $table = $utilisateur['table'];
+    $cle = $utilisateur['cle'];
     $req = $connexion->prepare("SELECT CONCAT(prenom, ' ', nom) FROM `$table` WHERE `$cle` = ?");
     $req->execute([(int) $idUtilisateur]);
     $nom = $req->fetchColumn();
@@ -5343,6 +5437,11 @@ function obtenirOperationsRecentes($limite = 10) {
                     WHEN 'sortie' THEN 'Transfert sortant'
                 END) AS categorie,
                 COALESCE(o.type_flux, cat.type_flux) AS type_flux,
+                EXISTS (
+                    SELECT 1
+                    FROM transfert_caisse t
+                    WHERE t.id_operation_depense = o.id_operation
+                ) AS est_depense_transfert,
                 COALESCE(CONCAT(auteur_admin.prenom, ' ', auteur_admin.nom),
                          CONCAT(auteur_caissier.prenom, ' ', auteur_caissier.nom),
                          CONCAT(auteur_responsable.prenom, ' ', auteur_responsable.nom)) AS auteur

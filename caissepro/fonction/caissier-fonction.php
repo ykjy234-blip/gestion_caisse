@@ -122,7 +122,7 @@ function obtenirCaisseCaissier($idCaissier) {
     return $req->fetchAll(PDO::FETCH_ASSOC);
 }
 
-function obtenirOperationsCaisseCaissier($idCaissier, $recherche = '', $typeFlux = '', $statut = '') {
+function obtenirOperationsCaisseCaissier($idCaissier, $recherche = '', $typeFlux = '', $statut = '', $limite = null) {
     global $connexion;
     $sql = "SELECT o.*, ca.nom AS caisse, ca.reference AS reference_caisse,
                    CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
@@ -177,6 +177,9 @@ function obtenirOperationsCaisseCaissier($idCaissier, $recherche = '', $typeFlux
         $params[] = $statut;
     }
     $sql .= " ORDER BY o.date_heure DESC, o.id_operation DESC";
+    if ($limite !== null) {
+        $sql .= ' LIMIT ' . max(1, min(1000, (int) $limite));
+    }
     $req = $connexion->prepare($sql);
     $req->execute($params);
     return $req->fetchAll(PDO::FETCH_ASSOC);

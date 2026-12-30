@@ -1,23 +1,14 @@
 <?php
+require_once __DIR__ . '/session-cookie.php';
+$httpsActif = caisseproConfigurerCookieSession();
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-$httpsActif = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-    || (isset($_SERVER['REQUEST_SCHEME']) && strtolower((string) $_SERVER['REQUEST_SCHEME']) === 'https');
 if ($httpsActif) {
     header('Strict-Transport-Security: max-age=31536000');
 }
 
 // Initialise la session afin de pouvoir vérifier le jeton de déconnexion.
-$secureSession = $httpsActif;
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path' => '/',
-    'domain' => '',
-    'secure' => $secureSession,
-    'httponly' => true,
-    'samesite' => 'Lax'
-]);
 session_start();
 
 // Exige une requête POST et un jeton correspondant pour éviter une déconnexion provoquée par lien externe.

@@ -1,9 +1,9 @@
 <?php
+require_once __DIR__ . '/../../auth/session-cookie.php';
+$httpsActif = caisseproConfigurerCookieSession();
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-$httpsActif = (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off')
-    || (isset($_SERVER['REQUEST_SCHEME']) && strtolower((string) $_SERVER['REQUEST_SCHEME']) === 'https');
 $csp = "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; "
     . "frame-ancestors 'self'; form-action 'self'; "
     . "script-src 'self'; "
@@ -15,17 +15,6 @@ if ($httpsActif) {
     $csp .= "; upgrade-insecure-requests";
 }
 header('Content-Security-Policy: ' . $csp);
-
-// Configure le cookie de session avant son initialisation par db/config.php.
-$secureSession = $httpsActif;
-session_set_cookie_params([
-    'lifetime' => 0,
-    'path' => '/',
-    'domain' => '',
-    'secure' => $secureSession,
-    'httponly' => true,
-    'samesite' => 'Lax'
-]);
 
 // Charge la session protégée, les fonctions administrateur et le routeur des traitements POST.
 require(__DIR__ . '/../../db/config.php');

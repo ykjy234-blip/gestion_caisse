@@ -135,7 +135,20 @@ $totalOperationsCategorie = array_sum(array_map(fn($categorie) => (int) $categor
             <td class="op ref-op"><?= htmlspecialchars($operation['reference']) ?></td><td class="op"><?= htmlspecialchars($operation['motif']) ?></td><td class="op"><?= htmlspecialchars($operation['categorie'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td><td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td><td class="op"><?= htmlspecialchars(formaterDateCaissepro($operation['date_heure'], $formatDateAdministrateur, true)) ?></td>
             <td class="op <?= $estEntree ? 'montant-entree' : 'montant-sortie' ?>"><?= $estEntree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td>
             <td class="op"><span class="badge <?= $operation['statut_de_validation'] === 'valider' ? 'badge-validee' : ($operation['statut_de_validation'] === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $operation['statut_de_validation'] === 'valider' ? 'Validée' : ($operation['statut_de_validation'] === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td>
-            <td class="op"><?php if ($operation['statut_de_validation'] === 'en attente'): ?><form method="post" action="" class="cellule-actions cellule-actions-icones"><input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfToken()) ?>"><input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>"><button type="submit" name="action" value="valider_operation" class="btn-enregistrer"><i class="fa-solid fa-check"></i></button><button type="submit" name="action" value="rejeter_operation" class="btn-rejeter"><i class="fa-solid fa-xmark"></i></button></form><?php endif; ?></td>
+            <td class="op">
+              <?php if ($operation['statut_de_validation'] === 'en attente'): ?>
+                <?php if (!empty($operation['est_depense_transfert'])): ?>
+                  <span title="Cette dépense doit être traitée avec son transfert.">À traiter avec le transfert</span>
+                <?php else: ?>
+                  <form method="post" action="" class="cellule-actions cellule-actions-icones">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfToken()) ?>">
+                    <input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>">
+                    <button type="submit" name="action" value="valider_operation" class="btn-enregistrer"><i class="fa-solid fa-check"></i></button>
+                    <button type="submit" name="action" value="rejeter_operation" class="btn-rejeter"><i class="fa-solid fa-xmark"></i></button>
+                  </form>
+                <?php endif; ?>
+              <?php endif; ?>
+            </td>
           </tr>
         <?php endforeach; ?>
       <?php endif; ?>

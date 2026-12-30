@@ -9,8 +9,7 @@ $resume = obtenirResumeCaissier($idCaissier);
 $solde = (float) $resume['total_entrees'] - (float) $resume['total_sorties'];
 $categories = obtenirCategoriesCaissier($idCaissier, true);
 $categoriesAffichees = array_slice($categories, 0, 5);
-$operationsRecentes = obtenirOperationsCaisseCaissier($idCaissier);
-$operationsRecentes = array_slice($operationsRecentes, 0, 10);
+$operationsRecentes = obtenirOperationsCaisseCaissier($idCaissier, '', '', '', 10);
 $flux = obtenirFluxSeptJoursCaissier($idCaissier);
 $totalOperationsCategorie = array_sum(array_map(static fn($categorie) => (int) $categorie['nombre_operations'], $categories));
 ?>

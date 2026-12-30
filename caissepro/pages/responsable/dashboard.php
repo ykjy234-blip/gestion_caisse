@@ -30,8 +30,7 @@ usort($caissiersAvecActivite, static function ($caissierA, $caissierB) {
 $caissiersAffiches = array_slice($caissiersAvecActivite, 0, 2);
 $categories = obtenirCategoriesResponsable($idResponsable, 'actif', true);
 $peutCreerOperation = $caissesActives && $categories;
-$operationsRecentes = obtenirOperationsResponsable($idResponsable);
-$operationsRecentes = array_slice($operationsRecentes, 0, 10);
+$operationsRecentes = obtenirOperationsResponsable($idResponsable, '', '', '', 10);
 $flux = obtenirFluxSeptJoursResponsable($idResponsable);
 $caissesPersonnelles = obtenirCaissePersonnelleResponsable($idResponsable);
 $soldeTotal = 0;

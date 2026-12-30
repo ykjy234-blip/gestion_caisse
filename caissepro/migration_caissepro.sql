@@ -75,21 +75,23 @@ PREPARE caissepro_add_saisi_par_id FROM @caissepro_id_column_sql;
 EXECUTE caissepro_add_saisi_par_id;
 DEALLOCATE PREPARE caissepro_add_saisi_par_id;
 
+-- id_admin et id_responsable peuvent identifier un validateur; id_caissier identifie l'auteur.
+UPDATE operation
+SET saisi_par_id = id_caissier
+WHERE saisi_par_id IS NULL
+  AND id_caissier IS NOT NULL
+  AND (
+      saisi_par_role IS NULL
+      OR TRIM(saisi_par_role) = ''
+      OR saisi_par_role = 'caissier'
+  );
+
 UPDATE operation
 SET saisi_par_role = CASE
-        WHEN saisi_par_role IS NOT NULL AND TRIM(saisi_par_role) <> '' THEN saisi_par_role
-        WHEN id_responsable IS NOT NULL THEN 'responsable'
-        WHEN id_caissier IS NOT NULL THEN 'caissier'
+        WHEN id_caissier IS NOT NULL AND saisi_par_id = id_caissier THEN 'caissier'
         ELSE 'historique'
-    END,
-    saisi_par_id = CASE
-        WHEN saisi_par_id IS NOT NULL THEN saisi_par_id
-        WHEN saisi_par_role IS NOT NULL AND TRIM(saisi_par_role) <> '' THEN saisi_par_id
-        WHEN id_responsable IS NOT NULL THEN id_responsable
-        WHEN id_caissier IS NOT NULL THEN id_caissier
-        ELSE NULL
     END
-WHERE saisi_par_id IS NULL OR saisi_par_role IS NULL;
+WHERE saisi_par_role IS NULL OR TRIM(saisi_par_role) = '';
 
 CREATE TABLE IF NOT EXISTS transfert_caisse (
     id_transfert INT(11) NOT NULL AUTO_INCREMENT,
@@ -295,33 +297,19 @@ SET o.type_flux = COALESCE(o.type_flux, cat.type_flux),
 WHERE LOWER(TRIM(cat.libelle)) IN ('transfert de compte', 'transfert de comptes');
 
 -- Preserve every record while removing duplicate references before adding UNIQUE constraints.
-UPDATE operation o
-JOIN (
-    SELECT reference, MIN(id_operation) AS id_garde
-    FROM operation
-    WHERE reference IS NOT NULL AND TRIM(reference) <> ''
-    GROUP BY reference
-    HAVING COUNT(*) > 1
-) doublons ON doublons.reference = o.reference
-SET o.reference = CONCAT(o.reference, '-D', o.id_operation)
-WHERE o.id_operation <> doublons.id_garde;
-
-UPDATE caisse c
-JOIN (
-    SELECT reference, MIN(id_caisse) AS id_garde
-    FROM caisse
-    WHERE reference IS NOT NULL AND TRIM(reference) <> ''
-    GROUP BY reference
-    HAVING COUNT(*) > 1
-) doublons ON doublons.reference = c.reference
-SET c.reference = CONCAT(c.reference, '-D', c.id_caisse)
-WHERE c.id_caisse <> doublons.id_garde;
-
 SET @caissepro_unique_operation_ref_exists = (
-    SELECT COUNT(*) FROM information_schema.statistics
-    WHERE table_schema = DATABASE()
-      AND table_name = 'operation'
-      AND index_name = 'unique_operation_reference'
+    SELECT COUNT(*)
+    FROM (
+        SELECT index_name
+        FROM information_schema.statistics
+        WHERE table_schema = DATABASE()
+          AND table_name = 'operation'
+          AND non_unique = 0
+        GROUP BY index_name
+        HAVING COUNT(*) = 1
+           AND MAX(column_name) = 'reference'
+           AND MAX(sub_part) IS NULL
+    ) AS index_operation_reference_unique
 );
 SET @caissepro_unique_operation_ref_sql = IF(
     @caissepro_unique_operation_ref_exists = 0,
@@ -333,10 +321,18 @@ EXECUTE caissepro_add_unique_operation_ref;
 DEALLOCATE PREPARE caissepro_add_unique_operation_ref;
 
 SET @caissepro_unique_caisse_ref_exists = (
-    SELECT COUNT(*) FROM information_schema.statistics
-    WHERE table_schema = DATABASE()
-      AND table_name = 'caisse'
-      AND index_name = 'unique_caisse_reference'
+    SELECT COUNT(*)
+    FROM (
+        SELECT index_name
+        FROM information_schema.statistics
+        WHERE table_schema = DATABASE()
+          AND table_name = 'caisse'
+          AND non_unique = 0
+        GROUP BY index_name
+        HAVING COUNT(*) = 1
+           AND MAX(column_name) = 'reference'
+           AND MAX(sub_part) IS NULL
+    ) AS index_caisse_reference_unique
 );
 SET @caissepro_unique_caisse_ref_sql = IF(
     @caissepro_unique_caisse_ref_exists = 0,
