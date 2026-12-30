@@ -788,6 +788,11 @@
     }
 
     var boutonSoumis = evenement.submitter || null;
+    var confirmation = boutonSoumis && boutonSoumis.getAttribute("data-confirm");
+    if (confirmation && !window.confirm(confirmation)) {
+      evenement.preventDefault();
+      return;
+    }
     var methode = (
       boutonSoumis && boutonSoumis.formMethod
         ? boutonSoumis.formMethod

@@ -46,7 +46,6 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
           <?php if ($caisseActif): ?>
             <a class="btn-modifier" href="#modal-modifier-caisse-<?= $idCaisse ?>"><i class="fa-solid fa-pen" aria-hidden="true"></i> Modifier</a>
             <a class="btn-modifier" href="#modal-affilier-caissier"><i class="fa-solid fa-link" aria-hidden="true"></i> Affilier un caissier</a>
-            <a class="btn-modifier" href="#modal-affilier-caisse-<?= $idCaisse ?>"><i class="fa-solid fa-user-gear" aria-hidden="true"></i> Affilier un responsable</a>
           <?php else: ?>
             <form method="post" action="">
               <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfToken()) ?>">
@@ -121,8 +120,8 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
     </div>
     <div class="champ-param">
       <label for="creer-responsable">Responsable superviseur <span class="indice">(ou propriétaire de la caisse personnelle)</span></label>
-      <select id="creer-responsable" name="id_responsable">
-        <option value="">Aucun responsable</option>
+      <select id="creer-responsable" name="id_responsable" required>
+        <option value="">Sélectionner un responsable</option>
         <?php foreach ($responsables as $responsable): ?>
           <option value="<?= (int) $responsable['id_responsable'] ?>"><?= htmlspecialchars(trim($responsable['prenom'] . ' ' . $responsable['nom'])) ?></option>
         <?php endforeach; ?>
@@ -153,40 +152,34 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
       <?php
         $caissiersDisponiblesModification = obtenirCaissiersDisponibles($idCaisse);
         $responsablesDisponiblesModification = obtenirResponsablesDisponibles($idCaisse);
-        $caissierActuel = obtenirAffiliationsCaisse('caissier', $idCaisse);
-        $responsableActuel = obtenirAffiliationsCaisse('responsable', $idCaisse);
-        $idsCaissiersActuels = array_map('intval', array_column($caissierActuel, 'id_utilisateur'));
-        $idsResponsablesActuels = array_map('intval', array_column($responsableActuel, 'id_utilisateur'));
+        $idCaissierActuel = (int) ($caisse['id_caissier'] ?? 0);
+        $idResponsableActuel = (int) ($caisse['id_responsable'] ?? 0);
       ?>
-      <input type="hidden" name="affiliations_present" value="1">
-      <fieldset class="champ-param liste-caisses-affiliation">
-        <legend>Caissiers affectés</legend>
-        <p class="champ-note">Les affiliations actuelles sont présélectionnées. Décochez uniquement les personnes à retirer.</p>
-        <?php foreach ($caissiersDisponiblesModification as $caissier):
-          $idUtilisateur = (int) $caissier['id_caissier'];
-          $actif = $caissier['statut'] === 'Actif' && etatGestionActif($caissier['etat']);
-        ?>
-          <label class="case-caisse-affiliation" for="modif-caissier-<?= $idCaisse ?>-<?= $idUtilisateur ?>">
-            <input type="checkbox" id="modif-caissier-<?= $idCaisse ?>-<?= $idUtilisateur ?>" name="id_caissier[]" value="<?= $idUtilisateur ?>" <?= in_array($idUtilisateur, $idsCaissiersActuels, true) ? 'checked' : '' ?>>
-            <span><?= htmlspecialchars(trim($caissier['prenom'] . ' ' . $caissier['nom'])) ?><?= $actif ? '' : ' · Inactif' ?></span>
-          </label>
-        <?php endforeach; ?>
-        <?php if (!$caissiersDisponiblesModification): ?><p class="champ-note">Aucun caissier actif ou déjà affilié.</p><?php endif; ?>
-      </fieldset>
-      <fieldset class="champ-param liste-caisses-affiliation">
-        <legend>Responsables superviseurs</legend>
-        <p class="champ-note">Les affiliations actuelles sont présélectionnées. Décochez uniquement les personnes à retirer.</p>
-        <?php foreach ($responsablesDisponiblesModification as $responsable):
-          $idUtilisateur = (int) $responsable['id_responsable'];
-          $actif = $responsable['statut'] === 'Actif' && etatGestionActif($responsable['etat']);
-        ?>
-          <label class="case-caisse-affiliation" for="modif-responsable-<?= $idCaisse ?>-<?= $idUtilisateur ?>">
-            <input type="checkbox" id="modif-responsable-<?= $idCaisse ?>-<?= $idUtilisateur ?>" name="id_responsable[]" value="<?= $idUtilisateur ?>" <?= in_array($idUtilisateur, $idsResponsablesActuels, true) ? 'checked' : '' ?>>
-            <span><?= htmlspecialchars(trim($responsable['prenom'] . ' ' . $responsable['nom'])) ?><?= $actif ? '' : ' · Inactif' ?></span>
-          </label>
-        <?php endforeach; ?>
-        <?php if (!$responsablesDisponiblesModification): ?><p class="champ-note">Aucun responsable actif ou déjà affilié.</p><?php endif; ?>
-      </fieldset>
+      <div class="champ-param">
+        <label for="modif-caissier-<?= $idCaisse ?>">Caissier affecté <span class="indice">(optionnel)</span></label>
+        <select id="modif-caissier-<?= $idCaisse ?>" name="id_caissier">
+          <option value="">Aucun caissier</option>
+          <?php foreach ($caissiersDisponiblesModification as $caissier):
+            $idUtilisateur = (int) $caissier['id_caissier'];
+          ?>
+            <option value="<?= $idUtilisateur ?>" <?= $idUtilisateur === $idCaissierActuel ? 'selected' : '' ?>>
+              <?= htmlspecialchars(trim($caissier['prenom'] . ' ' . $caissier['nom'])) ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
+      <div class="champ-param">
+        <label for="modif-responsable-<?= $idCaisse ?>">Responsable <span class="indice">(obligatoire)</span></label>
+        <select id="modif-responsable-<?= $idCaisse ?>" name="id_responsable" required>
+          <?php foreach ($responsablesDisponiblesModification as $responsable):
+            $idUtilisateur = (int) $responsable['id_responsable'];
+          ?>
+            <option value="<?= $idUtilisateur ?>" <?= $idUtilisateur === $idResponsableActuel ? 'selected' : '' ?>>
+              <?= htmlspecialchars(trim($responsable['prenom'] . ' ' . $responsable['nom'])) ?>
+            </option>
+          <?php endforeach; ?>
+        </select>
+      </div>
       <div class="modal-pied">
         <?php if ((int) $resume['nombre_operations'] > 0): ?>
           <p class="modal-note"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Cet élément est associé à une ou plusieurs opérations. Vous pouvez uniquement le désactiver ; les <?= (int) $resume['nombre_operations'] ?> opération(s) seront conservées.</p>
@@ -199,63 +192,7 @@ $restaurerAffiliationCaissier = isset($donneesAffiliationCaissier['id_caissier']
     </form>
   </div>
 
-  <div class="modal-fond" id="modal-affilier-caisse-<?= $idCaisse ?>" role="dialog" aria-modal="true" aria-labelledby="titre-affilier-caisse-<?= $idCaisse ?>">
-    <a class="modal-arriere" href="#fermer" aria-label="Fermer"></a>
-    <div class="modal-carte modal-large">
-      <div class="modal-entete">
-        <div><h3 class="modal-titre" id="titre-affilier-caisse-<?= $idCaisse ?>"><i class="fa-solid fa-link" aria-hidden="true"></i> Affiliation responsable</h3><p class="modal-sous-titre"><?= htmlspecialchars($caisse['nom']) ?> · <?= htmlspecialchars($caisse['reference']) ?></p></div>
-        <a class="modal-fermer" href="#fermer" aria-label="Fermer">&times;</a>
-      </div>
-
-      <?php foreach (['responsable' => ['liste' => $responsables, 'id' => 'id_responsable', 'titre' => 'Responsable']] as $role => $configuration):
-        $affiliees = obtenirAffiliationsCaisse($role, $idCaisse);
-      ?>
-        <section class="section-affectation">
-          <h4 class="titre-section-modal"><i class="fa-solid fa-user" aria-hidden="true"></i> <?= $configuration['titre'] ?></h4>
-          <form method="post" action="">
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfToken()) ?>">
-            <input type="hidden" name="action" value="affilier_utilisateur_caisse">
-            <input type="hidden" name="role" value="<?= $role ?>">
-            <input type="hidden" name="id_caisse" value="<?= $idCaisse ?>">
-            <div class="param-ligne">
-              <div class="champ-param">
-                <label for="affilier-<?= $role ?>-<?= $idCaisse ?>">Utilisateur</label>
-                <select id="affilier-<?= $role ?>-<?= $idCaisse ?>" name="id_utilisateur" required>
-                  <option value="">Sélectionner</option>
-                  <?php foreach ($configuration['liste'] as $utilisateur):
-                    $idUtilisateur = (int) $utilisateur[$configuration['id']];
-                  ?>
-                    <option value="<?= $idUtilisateur ?>"><?= htmlspecialchars(trim($utilisateur['prenom'] . ' ' . $utilisateur['nom'])) ?></option>
-                  <?php endforeach; ?>
-                </select>
-              </div>
-              <button type="submit" class="btn-enregistrer"><i class="fa-solid fa-plus" aria-hidden="true"></i> Ajouter</button>
-            </div>
-          </form>
-          <?php if (!$affiliees): ?>
-            <p class="champ-note">Aucun <?= strtolower($configuration['titre']) ?> affilié.</p>
-          <?php else: ?>
-            <?php foreach ($affiliees as $affilie):
-              $idUtilisateur = (int) $affilie['id_utilisateur'];
-            ?>
-              <form method="post" action="" class="param-ligne">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfToken()) ?>">
-                <input type="hidden" name="action" value="supprimer_affiliation_caisse">
-                <input type="hidden" name="role" value="<?= $role ?>">
-                <input type="hidden" name="id_caisse" value="<?= $idCaisse ?>">
-                <input type="hidden" name="id_utilisateur" value="<?= $idUtilisateur ?>">
-                <span><?= htmlspecialchars(trim($affilie['prenom'] . ' ' . $affilie['nom'])) ?><?= !etatGestionActif($affilie['etat']) ? ' · Inactif' : '' ?></span>
-                <button type="submit" class="btn-supprimer"><i class="fa-solid fa-trash-can" aria-hidden="true"></i> Supprimer</button>
-              </form>
-            <?php endforeach; ?>
-          <?php endif; ?>
-        </section>
-      <?php endforeach; ?>
-      <div class="modal-pied"><a class="btn-modifier" href="#fermer">Fermer</a></div>
-    </div>
-  </div>
   <?php endif; ?>
-
   <div class="modal-fond" id="detail-caisse-<?= $idCaisse ?>" role="dialog" aria-modal="true" aria-labelledby="titre-detail-caisse-<?= $idCaisse ?>">
     <a class="modal-arriere" href="#fermer" aria-label="Fermer"></a>
     <div class="modal-carte modal-large modal-detail-caisse">

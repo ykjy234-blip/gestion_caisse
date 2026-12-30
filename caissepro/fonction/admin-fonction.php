@@ -157,8 +157,9 @@ function obtenirCaissiersDisponibles($idCaisse = null) {
             throw new InvalidArgumentException('Identifiant de caisse invalide.');
         }
         $query .= " OR EXISTS (
-                        SELECT 1 FROM caisse_caissier a
-                        WHERE a.id_caissier = c.id_caissier AND a.id_caisse = ?
+                        SELECT 1 FROM caisse caisse_affectee
+                        WHERE caisse_affectee.id_caissier = c.id_caissier
+                          AND caisse_affectee.id_caisse = ?
                     )";
         $parametres[] = $idCaisse;
     }
@@ -181,8 +182,9 @@ function obtenirResponsablesDisponibles($idCaisse = null) {
             throw new InvalidArgumentException('Identifiant de caisse invalide.');
         }
         $query .= " OR EXISTS (
-                        SELECT 1 FROM caisse_responsable a
-                        WHERE a.id_responsable = r.id_responsable AND a.id_caisse = ?
+                        SELECT 1 FROM caisse caisse_affectee
+                        WHERE caisse_affectee.id_responsable = r.id_responsable
+                          AND caisse_affectee.id_caisse = ?
                     )";
         $parametres[] = $idCaisse;
     }
@@ -218,9 +220,16 @@ function obtenirCaisses($filtreEtat = 'tous') {
                      c.date_fermeture,
                      c.etat,
                      c.id_admin,
-                     CONCAT(a.prenom, ' ', a.nom) AS administrateur
+                     c.id_responsable,
+                     c.id_caissier,
+                     c.date_affiliation,
+                     CONCAT(a.prenom, ' ', a.nom) AS administrateur,
+                     CONCAT(r.prenom, ' ', r.nom) AS responsable,
+                     CONCAT(cai.prenom, ' ', cai.nom) AS caissier
               FROM caisse c
               LEFT JOIN administrateur a ON c.id_admin = a.id_admin
+              LEFT JOIN responsable r ON r.id_responsable = c.id_responsable
+              LEFT JOIN caissier cai ON cai.id_caissier = c.id_caissier
               WHERE 1 = 1" . conditionEtatGestion('c', $filtreEtat) . "
               ORDER BY c.date_creation DESC, c.nom ASC";
 
@@ -241,9 +250,16 @@ function obtenirCaisseParId($idCaisse) {
                      c.date_fermeture,
                      c.etat,
                      c.id_admin,
-                     CONCAT(a.prenom, ' ', a.nom) AS administrateur
+                     c.id_responsable,
+                     c.id_caissier,
+                     c.date_affiliation,
+                     CONCAT(a.prenom, ' ', a.nom) AS administrateur,
+                     CONCAT(r.prenom, ' ', r.nom) AS responsable,
+                     CONCAT(cai.prenom, ' ', cai.nom) AS caissier
               FROM caisse c
               LEFT JOIN administrateur a ON c.id_admin = a.id_admin
+              LEFT JOIN responsable r ON r.id_responsable = c.id_responsable
+              LEFT JOIN caissier cai ON cai.id_caissier = c.id_caissier
               WHERE c.id_caisse = ?";
 
     $req = $connexion->prepare($query);
@@ -747,7 +763,7 @@ function obtenirStatistiquesOperationsUtilisateurs() {
 function verifierSchemaMinimum() {
     global $connexion;
     $tables = ['operation', 'caisse', 'categorie', 'transfert_caisse',
-               'caisse_caissier', 'caisse_responsable'];
+               'administrateur', 'responsable', 'caissier'];
     foreach ($tables as $table) {
         $req = $connexion->prepare(
             "SELECT COUNT(*) FROM information_schema.tables
@@ -984,33 +1000,22 @@ function initialiserSchemaAdmin() {
             WHERE etat IS NULL OR TRIM(etat) = '' OR LOWER(TRIM(etat)) IN ('actif', 'active', 'activé', 'activée')");
     }
 
-    $connexion->exec("CREATE TABLE IF NOT EXISTS caisse_caissier (
-        id_affiliation INT(11) NOT NULL AUTO_INCREMENT,
-        id_caisse INT(11) NOT NULL,
-        id_caissier INT(11) NOT NULL,
-        date_affiliation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (id_affiliation),
-        UNIQUE KEY unique_caisse_caissier (id_caisse, id_caissier),
-        KEY idx_aff_caissier_caisse (id_caisse),
-        CONSTRAINT fk_aff_caissier_caisse FOREIGN KEY (id_caisse)
-            REFERENCES caisse(id_caisse) ON DELETE CASCADE,
-        CONSTRAINT fk_aff_caissier_user FOREIGN KEY (id_caissier)
-            REFERENCES caissier(id_caissier) ON DELETE CASCADE
-    ) ENGINE=InnoDB");
+    foreach ([
+        'id_responsable' => 'INT(11) NULL AFTER id_admin',
+        'id_caissier' => 'INT(11) NULL AFTER id_responsable',
+        'date_affiliation' => 'DATETIME NULL AFTER id_caissier'
+    ] as $colonne => $definition) {
+        $colonneExiste = $connexion->prepare(
+            "SELECT COUNT(*) FROM information_schema.columns
+             WHERE table_schema = DATABASE() AND table_name = 'caisse' AND column_name = ?"
+        );
+        $colonneExiste->execute([$colonne]);
+        if ((int) $colonneExiste->fetchColumn() === 0) {
+            $connexion->exec("ALTER TABLE caisse ADD COLUMN `$colonne` $definition");
+        }
+    }
 
-    $connexion->exec("CREATE TABLE IF NOT EXISTS caisse_responsable (
-        id_affiliation INT(11) NOT NULL AUTO_INCREMENT,
-        id_caisse INT(11) NOT NULL,
-        id_responsable INT(11) NOT NULL,
-        date_affiliation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (id_affiliation),
-        UNIQUE KEY unique_caisse_responsable (id_caisse, id_responsable),
-        KEY idx_aff_responsable_caisse (id_caisse),
-        CONSTRAINT fk_aff_responsable_caisse FOREIGN KEY (id_caisse)
-            REFERENCES caisse(id_caisse) ON DELETE CASCADE,
-        CONSTRAINT fk_aff_responsable_user FOREIGN KEY (id_responsable)
-            REFERENCES responsable(id_responsable) ON DELETE CASCADE
-    ) ENGINE=InnoDB");
+    $connexion->exec("ALTER TABLE caisse MODIFY id_responsable INT(11) NOT NULL");
 
     $connexion->exec("CREATE TABLE IF NOT EXISTS transfert_caisse (
         id_transfert INT(11) NOT NULL AUTO_INCREMENT,
@@ -1320,12 +1325,13 @@ function creerCaisse($nom, $idAdmin, $idCaissier = null, $idResponsable = null) 
     }
     $idCaissier = $idCaissier !== null && $idCaissier !== '' ? (int) $idCaissier : null;
     $idResponsable = $idResponsable !== null && $idResponsable !== '' ? (int) $idResponsable : null;
+    if ($idResponsable === null || $idResponsable <= 0) {
+        throw new InvalidArgumentException('La caisse doit être rattachée à un responsable.');
+    }
     if ($idCaissier !== null) {
         verifierUtilisateurActif('caissier', $idCaissier);
     }
-    if ($idResponsable !== null) {
-        verifierUtilisateurActif('responsable', $idResponsable);
-    }
+    verifierUtilisateurActif('responsable', $idResponsable);
 
     $verrou = 'caissepro-reference-caisse';
     acquerirVerrouReference($verrou);
@@ -1334,24 +1340,20 @@ function creerCaisse($nom, $idAdmin, $idCaissier = null, $idResponsable = null) 
         $connexion->beginTransaction();
         try {
             $req = $connexion->prepare(
-                "INSERT INTO caisse (reference, nom, date_creation, date_fermeture, id_admin, etat)
-                 VALUES (?, ?, CURDATE(), NULL, ?, 'Activée')"
+                "INSERT INTO caisse (
+                    reference, nom, date_creation, date_fermeture, id_admin,
+                    id_responsable, id_caissier, date_affiliation, etat
+                 )
+                 VALUES (?, ?, CURDATE(), NULL, ?, ?, ?, NOW(), 'Activée')"
             );
-            $req->execute([$reference, $nom, (int) $idAdmin]);
+            $req->execute([
+                $reference,
+                $nom,
+                (int) $idAdmin,
+                $idResponsable,
+                $idCaissier
+            ]);
             $idCaisse = (int) $connexion->lastInsertId();
-
-            if ($idCaissier !== null) {
-                $req = $connexion->prepare(
-                    "INSERT INTO caisse_caissier (id_caisse, id_caissier) VALUES (?, ?)"
-                );
-                $req->execute([$idCaisse, $idCaissier]);
-            }
-            if ($idResponsable !== null) {
-                $req = $connexion->prepare(
-                    "INSERT INTO caisse_responsable (id_caisse, id_responsable) VALUES (?, ?)"
-                );
-                $req->execute([$idCaisse, $idResponsable]);
-            }
             $connexion->commit();
             return $idCaisse;
         } catch (Throwable $erreur) {
@@ -1377,82 +1379,43 @@ function modifierCaisse($idCaisse, $nom, $idCaissier = null, $idResponsable = nu
     if ($idCaisse === false || $idCaisse <= 0) {
         throw new InvalidArgumentException('Identifiant de caisse invalide.');
     }
-    $normaliserIds = static function ($valeurs) {
-        if ($valeurs === null) {
-            return null;
-        }
-        if ($valeurs === '') {
-            return [];
-        }
-        if (!is_array($valeurs)) {
-            $valeurs = [$valeurs];
-        }
-        $ids = [];
-        foreach ($valeurs as $valeur) {
-            if (!is_int($valeur) && (!is_string($valeur) || !ctype_digit($valeur))) {
-                throw new InvalidArgumentException('Une affiliation sélectionnée est invalide.');
-            }
-            $id = (int) $valeur;
-            if ($id <= 0) {
-                throw new InvalidArgumentException('Une affiliation sélectionnée est invalide.');
-            }
-            $ids[$id] = $id;
-        }
-        return array_values($ids);
-    };
-    $idsCaissiers = $normaliserIds($idCaissier);
-    $idsResponsables = $normaliserIds($idResponsable);
+    $idCaissier = $idCaissier !== null && $idCaissier !== '' ? (int) $idCaissier : null;
+    $idResponsable = $idResponsable !== null && $idResponsable !== '' ? (int) $idResponsable : null;
+    if ($idResponsable === null || $idResponsable <= 0) {
+        throw new InvalidArgumentException('La caisse doit avoir un responsable.');
+    }
+    if ($idCaissier !== null) {
+        verifierUtilisateurActif('caissier', $idCaissier);
+    }
+    verifierUtilisateurActif('responsable', $idResponsable);
 
     $connexion->beginTransaction();
     try {
-        $req = $connexion->prepare("SELECT etat FROM caisse WHERE id_caisse = ? FOR UPDATE");
+        $req = $connexion->prepare(
+            "SELECT etat, id_responsable, id_caissier
+             FROM caisse WHERE id_caisse = ? FOR UPDATE"
+        );
         $req->execute([$idCaisse]);
-        $etatCaisse = $req->fetchColumn();
-        if ($etatCaisse === false || !etatGestionActif($etatCaisse)) {
+        $caisseActuelle = $req->fetch(PDO::FETCH_ASSOC);
+        if (!$caisseActuelle || !etatGestionActif($caisseActuelle['etat'])) {
             throw new RuntimeException('Cette caisse est introuvable ou inactive.');
         }
 
-        $req = $connexion->prepare("UPDATE caisse SET nom = ? WHERE id_caisse = ?");
-        $req->execute([$nom, $idCaisse]);
-
-        $reconcilierAffiliations = static function ($table, $colonne, $role, $idsSouhaites) use ($connexion, $idCaisse) {
-            if ($idsSouhaites === null) {
-                return;
-            }
-
-            $req = $connexion->prepare(
-                "SELECT `$colonne` FROM `$table` WHERE id_caisse = ? FOR UPDATE"
-            );
-            $req->execute([$idCaisse]);
-            $idsActuels = array_map('intval', $req->fetchAll(PDO::FETCH_COLUMN));
-            $idsActuelsIndex = array_fill_keys($idsActuels, true);
-
-            foreach ($idsSouhaites as $idUtilisateur) {
-                if (!isset($idsActuelsIndex[$idUtilisateur])) {
-                    verifierUtilisateurActif($role, $idUtilisateur);
-                }
-            }
-
-            foreach ($idsActuels as $idUtilisateur) {
-                if (!in_array($idUtilisateur, $idsSouhaites, true)) {
-                    $req = $connexion->prepare(
-                        "DELETE FROM `$table` WHERE id_caisse = ? AND `$colonne` = ?"
-                    );
-                    $req->execute([$idCaisse, $idUtilisateur]);
-                }
-            }
-
-            foreach ($idsSouhaites as $idUtilisateur) {
-                if (!isset($idsActuelsIndex[$idUtilisateur])) {
-                    $req = $connexion->prepare(
-                        "INSERT INTO `$table` (id_caisse, `$colonne`) VALUES (?, ?)"
-                    );
-                    $req->execute([$idCaisse, $idUtilisateur]);
-                }
-            }
-        };
-        $reconcilierAffiliations('caisse_caissier', 'id_caissier', 'caissier', $idsCaissiers);
-        $reconcilierAffiliations('caisse_responsable', 'id_responsable', 'responsable', $idsResponsables);
+        $affiliationChangee = (int) $caisseActuelle['id_responsable'] !== $idResponsable
+            || (int) ($caisseActuelle['id_caissier'] ?? 0) !== (int) ($idCaissier ?? 0);
+        $req = $connexion->prepare(
+            "UPDATE caisse
+             SET nom = ?, id_responsable = ?, id_caissier = ?,
+                 date_affiliation = CASE WHEN ? THEN NOW() ELSE date_affiliation END
+             WHERE id_caisse = ?"
+        );
+        $req->execute([
+            $nom,
+            $idResponsable,
+            $idCaissier,
+            $affiliationChangee ? 1 : 0,
+            $idCaisse
+        ]);
 
         $connexion->commit();
         return true;
@@ -2000,7 +1963,7 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
     } elseif ($role === 'caissier') {
         $idCaissier = $idUtilisateur;
         $reqCaissier = $connexion->prepare(
-            "SELECT COUNT(*) FROM caisse_caissier WHERE id_caisse = ? AND id_caissier = ?"
+            "SELECT COUNT(*) FROM caisse WHERE id_caisse = ? AND id_caissier = ?"
         );
         $reqCaissier->execute([$idCaisse, $idCaissier]);
         if ((int) $reqCaissier->fetchColumn() !== 1) {
@@ -2009,7 +1972,7 @@ function creerOperation($motif, $montant, $idCaisse, $idCategorie, $idCaisseSour
     } elseif ($role === 'responsable') {
         $idResponsable = $idUtilisateur;
         $reqResponsable = $connexion->prepare(
-            "SELECT COUNT(*) FROM caisse_responsable WHERE id_caisse = ? AND id_responsable = ?"
+            "SELECT COUNT(*) FROM caisse WHERE id_caisse = ? AND id_responsable = ?"
         );
         $reqResponsable->execute([$idCaisse, $idResponsable]);
         if ((int) $reqResponsable->fetchColumn() !== 1) {
@@ -2254,10 +2217,9 @@ function creerTransfertCaisse($idCaisseSource, $idCaisseDestination, $montant, $
         }
 
         if ($role !== 'administrateur') {
-            $tableAffiliation = $role === 'caissier' ? 'caisse_caissier' : 'caisse_responsable';
             $colonneUtilisateur = $role === 'caissier' ? 'id_caissier' : 'id_responsable';
             $req = $connexion->prepare(
-                "SELECT COUNT(*) FROM `$tableAffiliation`
+                "SELECT COUNT(*) FROM caisse
                  WHERE id_caisse IN (?, ?) AND `$colonneUtilisateur` = ?"
             );
             $req->execute([$idCaisseSource, $idCaisseDestination, $idUtilisateur]);
@@ -2443,13 +2405,12 @@ function obtenirHistoriqueTransfertsCaisse($role, $idUtilisateur, array $filtres
     $parametres = [];
 
     if ($role !== 'administrateur') {
-        $tableAffiliation = $role === 'caissier' ? 'caisse_caissier' : 'caisse_responsable';
         $colonneUtilisateur = $role === 'caissier' ? 'id_caissier' : 'id_responsable';
         $conditions[] = "(os.id_caisse IN (
-                            SELECT id_caisse FROM `$tableAffiliation` WHERE `$colonneUtilisateur` = ?
+                            SELECT id_caisse FROM caisse WHERE `$colonneUtilisateur` = ?
                          )
                          OR oe.id_caisse IN (
-                            SELECT id_caisse FROM `$tableAffiliation` WHERE `$colonneUtilisateur` = ?
+                            SELECT id_caisse FROM caisse WHERE `$colonneUtilisateur` = ?
                          ))";
         $parametres[] = $idUtilisateur;
         $parametres[] = $idUtilisateur;
@@ -3166,16 +3127,16 @@ function caisseproOperationAccessibleNotification($role, $idUtilisateur, $idOper
         $req = $connexion->prepare(
             "SELECT o.reference
              FROM operation o
-             INNER JOIN caisse_responsable cr ON cr.id_caisse = o.id_caisse
-             WHERE o.id_operation = ? AND cr.id_responsable = ?
+             INNER JOIN caisse c ON c.id_caisse = o.id_caisse
+             WHERE o.id_operation = ? AND c.id_responsable = ?
              LIMIT 1"
         );
     } elseif ($role === 'caissier') {
         $req = $connexion->prepare(
             "SELECT o.reference
              FROM operation o
-             INNER JOIN caisse_caissier cc ON cc.id_caisse = o.id_caisse
-             WHERE o.id_operation = ? AND cc.id_caissier = ?
+             INNER JOIN caisse c ON c.id_caisse = o.id_caisse
+             WHERE o.id_operation = ? AND c.id_caissier = ?
              LIMIT 1"
         );
     } else {
@@ -3652,17 +3613,17 @@ function caisseproObtenirUtilisateursActifsCaisse($role, $idCaisse) {
 
     if ($role === 'responsable') {
         $req = $connexion->prepare(
-            "SELECT DISTINCT r.id_responsable
-             FROM caisse_responsable cr
-             INNER JOIN responsable r ON r.id_responsable = cr.id_responsable
-             WHERE cr.id_caisse = ? AND r.statut = 'Actif' AND r.etat = 'Actif'"
+            "SELECT r.id_responsable
+             FROM caisse c
+             INNER JOIN responsable r ON r.id_responsable = c.id_responsable
+             WHERE c.id_caisse = ? AND r.statut = 'Actif' AND r.etat = 'Actif'"
         );
     } elseif ($role === 'caissier') {
         $req = $connexion->prepare(
-            "SELECT DISTINCT c.id_caissier
-             FROM caisse_caissier cc
-             INNER JOIN caissier c ON c.id_caissier = cc.id_caissier
-             WHERE cc.id_caisse = ? AND c.statut = 'Actif' AND c.etat = 'Actif'"
+            "SELECT ca.id_caissier
+             FROM caisse c
+             INNER JOIN caissier ca ON ca.id_caissier = c.id_caissier
+             WHERE c.id_caisse = ? AND ca.statut = 'Actif' AND ca.etat = 'Actif'"
         );
     } else {
         throw new InvalidArgumentException('Rôle invalide pour la recherche des affiliés.');
@@ -4231,7 +4192,13 @@ function caisseproCapturerCaisseNotification($idCaisse) {
     global $connexion;
 
     $req = $connexion->prepare(
-        "SELECT id_caisse, nom, etat FROM caisse WHERE id_caisse = ?"
+        "SELECT c.id_caisse, c.nom, c.etat,
+                c.id_responsable, r.prenom AS prenom_responsable, r.nom AS nom_responsable,
+                c.id_caissier, cai.prenom AS prenom_caissier, cai.nom AS nom_caissier
+         FROM caisse c
+         LEFT JOIN responsable r ON r.id_responsable = c.id_responsable
+         LEFT JOIN caissier cai ON cai.id_caissier = c.id_caissier
+         WHERE c.id_caisse = ?"
     );
     $req->execute([(int) $idCaisse]);
     $caisse = $req->fetch(PDO::FETCH_ASSOC);
@@ -4239,15 +4206,26 @@ function caisseproCapturerCaisseNotification($idCaisse) {
         return null;
     }
     $caisse['membres'] = [];
-    foreach (['responsable', 'caissier'] as $role) {
-        foreach (obtenirAffiliationsCaisse($role, (int) $idCaisse) as $membre) {
+    foreach ([
+        'responsable' => ['id' => 'id_responsable', 'prenom' => 'prenom_responsable', 'nom' => 'nom_responsable'],
+        'caissier' => ['id' => 'id_caissier', 'prenom' => 'prenom_caissier', 'nom' => 'nom_caissier']
+    ] as $role => $colonnes) {
+        if (!empty($caisse[$colonnes['id']])) {
             $caisse['membres'][] = [
                 'role' => $role,
-                'id' => (int) $membre['id_utilisateur'],
-                'nom' => trim((string) $membre['prenom'] . ' ' . (string) $membre['nom'])
+                'id' => (int) $caisse[$colonnes['id']],
+                'nom' => trim((string) $caisse[$colonnes['prenom']] . ' ' . (string) $caisse[$colonnes['nom']])
             ];
         }
     }
+    unset(
+        $caisse['id_responsable'],
+        $caisse['prenom_responsable'],
+        $caisse['nom_responsable'],
+        $caisse['id_caissier'],
+        $caisse['prenom_caissier'],
+        $caisse['nom_caissier']
+    );
     return $caisse;
 }
 
@@ -4278,10 +4256,9 @@ function caisseproCapturerUtilisateurNotification($role, $idUtilisateur) {
     $utilisateur['role'] = $role;
     $utilisateur['caisses'] = [];
     if ($role === 'responsable' || $role === 'caissier') {
-        $tableAffiliation = $role === 'responsable' ? 'caisse_responsable' : 'caisse_caissier';
         $colonne = $role === 'responsable' ? 'id_responsable' : 'id_caissier';
         $req = $connexion->prepare(
-            "SELECT id_caisse FROM `$tableAffiliation` WHERE `$colonne` = ?"
+            "SELECT id_caisse FROM caisse WHERE `$colonne` = ?"
         );
         $req->execute([(int) $idUtilisateur]);
         foreach ($req->fetchAll(PDO::FETCH_COLUMN) as $idCaisse) {
@@ -4305,8 +4282,7 @@ function caisseproCapturerContexteActionNotification($action, array $donnees) {
 
     if (in_array($action, [
         'modifier_caisse', 'supprimer_caisse', 'desactiver_caisse',
-        'reactiver_caisse', 'affilier_utilisateur_caisse',
-        'supprimer_affiliation_caisse'
+        'reactiver_caisse'
     ], true)) {
         $contexte['caisse_avant'] = caisseproCapturerCaisseNotification($idCaisse);
     } elseif ($action === 'mettre_a_jour_affiliations_caissier') {
@@ -4343,9 +4319,7 @@ function caisseproCleContexteNotificationAvantRequise($action) {
         'modifier_caisse',
         'supprimer_caisse',
         'desactiver_caisse',
-        'reactiver_caisse',
-        'affilier_utilisateur_caisse',
-        'supprimer_affiliation_caisse'
+        'reactiver_caisse'
     ], true)) {
         return 'caisse_avant';
     }
@@ -4380,15 +4354,13 @@ function caisseproDestinatairesCategoriesActifs() {
     $req = $connexion->query(
         "SELECT DISTINCT 'responsable' AS role, r.id_responsable AS id
          FROM responsable r
-         INNER JOIN caisse_responsable cr ON cr.id_responsable = r.id_responsable
-         INNER JOIN caisse c ON c.id_caisse = cr.id_caisse
+         INNER JOIN caisse c ON c.id_responsable = r.id_responsable
          WHERE r.statut = 'Actif' AND r.etat = 'Actif'"
             . conditionEtatGestion('c', 'actif') . "
          UNION
          SELECT DISTINCT 'caissier' AS role, ca.id_caissier AS id
          FROM caissier ca
-         INNER JOIN caisse_caissier cc ON cc.id_caissier = ca.id_caissier
-         INNER JOIN caisse c ON c.id_caisse = cc.id_caisse
+         INNER JOIN caisse c ON c.id_caissier = ca.id_caissier
          WHERE ca.statut = 'Actif' AND ca.etat = 'Actif'"
             . conditionEtatGestion('c', 'actif')
     );
@@ -4920,7 +4892,6 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
     if (in_array($action, [
         'creer_caisse', 'modifier_caisse', 'supprimer_caisse',
         'desactiver_caisse', 'reactiver_caisse',
-        'affilier_utilisateur_caisse', 'supprimer_affiliation_caisse',
         'mettre_a_jour_affiliations_caissier'
     ], true)) {
         $occurrence = bin2hex(random_bytes(16));
@@ -5073,7 +5044,7 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
             }
         }
 
-        if (in_array($action, ['modifier_caisse', 'affilier_utilisateur_caisse', 'supprimer_affiliation_caisse'], true)
+        if ($action === 'modifier_caisse'
             && $avantCaisse && $apresCaisse) {
             $reussite = caisseproNotifierAffiliationsModifiees(
                 $avantCaisse,
@@ -5084,36 +5055,6 @@ function caisseproNotifierEvenementGestion($role, $idUtilisateur, $action, array
                 $occurrence
             ) && $reussite;
         }
-        if (in_array($action, ['affilier_utilisateur_caisse', 'supprimer_affiliation_caisse'], true)
-            && $avantCaisse && $apresCaisse
-            && array_keys(caisseproMembresCaisseParCle($avantCaisse))
-                !== array_keys(caisseproMembresCaisseParCle($apresCaisse))) {
-            $anciensMembres = caisseproMembresCaisseParCle($avantCaisse);
-            $nouveauxMembres = caisseproMembresCaisseParCle($apresCaisse);
-            $idMembreCible = (int) ($contexte['id_utilisateur_cible'] ?? 0);
-            $roleMembreCible = (string) ($contexte['role_cible'] ?? '');
-            $membre = $anciensMembres[$roleMembreCible . ':' . $idMembreCible]
-                ?? $nouveauxMembres[$roleMembreCible . ':' . $idMembreCible]
-                ?? null;
-            $empreinteAffiliation = implode(',', array_keys($anciensMembres))
-                . '>' . implode(',', array_keys($nouveauxMembres));
-            $reussite = caisseproNotifierAdministrateursEvenement(
-                $role,
-                $idUtilisateur,
-                'L’affiliation de ' . ($membre['nom'] ?? 'un utilisateur')
-                    . ' à la caisse « ' . $avantCaisse['nom'] . ' » a été '
-                    . ($action === 'affilier_utilisateur_caisse' ? 'ajoutée.' : 'supprimée.'),
-                'admin:equipe:caisse:' . (int) $avantCaisse['id_caisse'] . ':'
-                    . substr(hash('sha256', $empreinteAffiliation), 0, 16),
-                [
-                    'id_caisse' => (int) $avantCaisse['id_caisse'],
-                    'role_utilisateur_cible' => $roleMembreCible,
-                    'id_utilisateur_cible' => $idMembreCible
-                ],
-                $occurrence
-            ) && $reussite;
-        }
-
         $caisseModifiee = $action !== 'modifier_caisse'
             || ($avantCaisse && $apresCaisse && (
                 (string) $avantCaisse['nom'] !== (string) $apresCaisse['nom']
@@ -5405,86 +5346,13 @@ function obtenirOperationsRecentes($limite = 10) {
     return $req->fetchAll(PDO::FETCH_ASSOC);
 }
 
-// Ajoute une affiliation unique entre une caisse et un utilisateur selon son rôle.
-function ajouterAffiliationCaisse($role, $idCaisse, $idUtilisateur) {
-    global $connexion;
-
-    $tables = [
-        'caissier' => ['table' => 'caisse_caissier', 'colonne' => 'id_caissier'],
-        'responsable' => ['table' => 'caisse_responsable', 'colonne' => 'id_responsable']
-    ];
-    if (!isset($tables[$role])) {
-        throw new InvalidArgumentException('Rôle d’affiliation invalide.');
-    }
-    verifierCaisseActive($idCaisse);
-    verifierUtilisateurActif($role, $idUtilisateur);
-
-    $table = $tables[$role]['table'];
-    $colonne = $tables[$role]['colonne'];
-    $req = $connexion->prepare(
-        "INSERT IGNORE INTO `$table` (id_caisse, `$colonne`) VALUES (?, ?)"
-    );
-    $req->execute([(int) $idCaisse, (int) $idUtilisateur]);
-    if ($req->rowCount() === 0) {
-        throw new RuntimeException('Cet utilisateur est déjà affilié à cette caisse.');
-    }
-    return true;
-}
-
-// Supprime une affiliation caisse/utilisateur.
-function supprimerAffiliationCaisse($role, $idCaisse, $idUtilisateur) {
-    global $connexion;
-
-    $tables = [
-        'caissier' => ['table' => 'caisse_caissier', 'colonne' => 'id_caissier'],
-        'responsable' => ['table' => 'caisse_responsable', 'colonne' => 'id_responsable']
-    ];
-    if (!isset($tables[$role])) {
-        throw new InvalidArgumentException('Rôle d’affiliation invalide.');
-    }
-
-    verifierCaisseActive($idCaisse);
-    $table = $tables[$role]['table'];
-    $colonne = $tables[$role]['colonne'];
-    $req = $connexion->prepare("DELETE FROM `$table` WHERE id_caisse = ? AND `$colonne` = ?");
-    if (!$req->execute([(int) $idCaisse, (int) $idUtilisateur]) || $req->rowCount() === 0) {
-        throw new RuntimeException('Cette affiliation n’existe plus ou a déjà été supprimée.');
-    }
-    return true;
-}
-
-// Liste les affiliations d'une caisse pour un rôle donné.
-function obtenirAffiliationsCaisse($role, $idCaisse) {
-    global $connexion;
-
-    if ($role === 'caissier') {
-        $req = $connexion->prepare(
-            "SELECT a.id_affiliation, a.id_caissier AS id_utilisateur, u.nom, u.prenom, u.email, u.statut, u.etat
-             FROM caisse_caissier a
-             INNER JOIN caissier u ON u.id_caissier = a.id_caissier
-             WHERE a.id_caisse = ? ORDER BY u.nom, u.prenom"
-        );
-    } elseif ($role === 'responsable') {
-        $req = $connexion->prepare(
-            "SELECT a.id_affiliation, a.id_responsable AS id_utilisateur, u.nom, u.prenom, u.email, u.statut, u.etat
-             FROM caisse_responsable a
-             INNER JOIN responsable u ON u.id_responsable = a.id_responsable
-             WHERE a.id_caisse = ? ORDER BY u.nom, u.prenom"
-        );
-    } else {
-        throw new InvalidArgumentException('Rôle d’affiliation invalide.');
-    }
-
-    $req->execute([(int) $idCaisse]);
-    return $req->fetchAll(PDO::FETCH_ASSOC);
-}
-
 function obtenirCaissesAffilieesCaissiers() {
     global $connexion;
 
     $req = $connexion->query(
         "SELECT id_caissier, id_caisse
-         FROM caisse_caissier
+         FROM caisse
+         WHERE id_caissier IS NOT NULL
          ORDER BY id_caissier, id_caisse"
     );
     $affiliations = [];
@@ -5532,30 +5400,26 @@ function mettreAJourAffiliationsCaissier($idCaissier, $idCaisses) {
             if (count($req->fetchAll(PDO::FETCH_COLUMN)) !== count($idsCaisses)) {
                 throw new InvalidArgumentException('Une caisse sélectionnée est introuvable ou inactive.');
             }
-
-            $req = $connexion->prepare(
-                "DELETE FROM caisse_caissier
-                 WHERE id_caissier = ?
-                   AND id_caisse IN (
-                       SELECT id_caisse FROM caisse WHERE 1 = 1" . conditionEtatGestion('caisse', 'actif') . "
-                   )
-                   AND id_caisse NOT IN ($placeholders)"
+            $reqClear = $connexion->prepare(
+                "UPDATE caisse
+                 SET id_caissier = NULL, date_affiliation = NOW()
+                 WHERE id_caissier = ? AND id_caisse NOT IN ($placeholders)"
             );
-            $req->execute(array_merge([$idCaissier], $idsCaisses));
+            $reqClear->execute(array_merge([$idCaissier], $idsCaisses));
 
-            $req = $connexion->prepare(
-                "INSERT IGNORE INTO caisse_caissier (id_caisse, id_caissier) VALUES (?, ?)"
-            );
             foreach ($idsCaisses as $idCaisse) {
-                $req->execute([$idCaisse, $idCaissier]);
+                $req = $connexion->prepare(
+                    "UPDATE caisse
+                     SET id_caissier = ?, date_affiliation = NOW()
+                     WHERE id_caisse = ?" . conditionEtatGestion('caisse', 'actif')
+                );
+                $req->execute([$idCaissier, $idCaisse]);
             }
         } else {
             $req = $connexion->prepare(
-                "DELETE FROM caisse_caissier
-                 WHERE id_caissier = ?
-                   AND id_caisse IN (
-                       SELECT id_caisse FROM caisse WHERE 1 = 1" . conditionEtatGestion('caisse', 'actif') . "
-                   )"
+                "UPDATE caisse
+                 SET id_caissier = NULL, date_affiliation = NOW()
+                 WHERE id_caissier = ?"
             );
             $req->execute([$idCaissier]);
         }

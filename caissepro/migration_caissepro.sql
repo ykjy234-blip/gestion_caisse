@@ -42,19 +42,6 @@ ALTER TABLE caissier
 ALTER TABLE responsable
     MODIFY etat VARCHAR(15) NOT NULL DEFAULT 'Actif';
 
-CREATE TABLE IF NOT EXISTS caisse_caissier (
-    id_affiliation INT(11) NOT NULL AUTO_INCREMENT,
-    id_caisse INT(11) NOT NULL,
-    id_caissier INT(11) NOT NULL,
-    date_affiliation DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (id_affiliation),
-    UNIQUE KEY unique_caisse_caissier (id_caisse, id_caissier),
-    KEY idx_aff_caissier_caisse (id_caisse),
-    CONSTRAINT fk_aff_caissier_caisse FOREIGN KEY (id_caisse)
-        REFERENCES caisse(id_caisse) ON DELETE CASCADE,
-    CONSTRAINT fk_aff_caissier_user FOREIGN KEY (id_caissier)
-        REFERENCES caissier(id_caissier) ON DELETE CASCADE
-) ENGINE=InnoDB;
 
 SET @caissepro_role_column_exists = (
     SELECT COUNT(*)

@@ -80,7 +80,7 @@ $resumesCaissiers = [];
           <div class="modal-stat"><span class="modal-stat-label">En attente</span><span class="modal-stat-valeur valeur-attente"><?= (int) $resume['nombre_attente'] ?></span><span class="modal-stat-sous"><?= number_format((float) $resume['montant_attente'], 0, ',', '&nbsp;') ?> FCFA</span></div>
         </div>
         <h4 class="detail-titre"><i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i> Historique des opérations</h4>
-        <div class="mouvements-defilement"><table class="table-mouvements"><tr><th>Réf.</th><th>Motif</th><th>Catégorie</th><th>Date</th><th class="col-montant">Montant</th><th>Statut</th><th>Actions</th></tr>
+        <div class="mouvements-defilement"><table class="table-mouvements"><tr><th>Réf.</th><th>Motif</th><th>Catégorie</th><th>Saisi par</th><th>Date</th><th class="col-montant">Montant</th><th>Statut</th></tr>
           <?php if (!$operations): ?>
             <tr><td colspan="7">Aucune opération.</td></tr>
           <?php else: foreach ($operations as $operation):
@@ -92,21 +92,10 @@ $resumesCaissiers = [];
               <td class="ref-op"><?= htmlspecialchars($operation['reference']) ?><?php if ($referenceTransfert !== ''): ?><small class="statut-operation-details"><?= htmlspecialchars($referenceTransfert) ?></small><?php endif; ?></td>
               <td><?= htmlspecialchars(libelleOperationHistorique($operation)) ?></td>
               <td><?= htmlspecialchars(categorieOperationHistorique($operation)) ?></td>
+              <td><?= htmlspecialchars(formaterAuteurOperationResponsable($operation)) ?></td>
               <td><?= htmlspecialchars(formaterDateResponsable($operation['date_heure'], $preferencesResponsable['format_date'], true)) ?></td>
               <td class="col-montant <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?>&nbsp;<?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?>&nbsp;FCFA</td>
               <td><span class="badge <?= $statutOperation === 'valider' ? 'badge-validee' : ($statutOperation === 'rejeter' ? 'badge-rejete' : 'badge-attente') ?>"><?= $statutOperation === 'valider' ? 'Validée' : ($statutOperation === 'rejeter' ? 'Rejetée' : 'En attente') ?></span></td>
-              <td>
-                <?php if ($statutOperation === 'en attente' && !operationHistoriqueLieeATransfert($operation)): ?>
-                  <form method="post" action="" class="cellule-actions cellule-actions-icones">
-                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
-                    <input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>">
-                    <button type="submit" name="action" value="valider_operation" class="btn-enregistrer" aria-label="Valider l’opération" title="Valider"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
-                    <button type="submit" name="action" value="rejeter_operation" class="btn-rejeter" aria-label="Rejeter l’opération" title="Rejeter"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-                  </form>
-                <?php elseif ($statutOperation === 'en attente'): ?>
-                  <small>Traitement réservé à l’administrateur</small>
-                <?php endif; ?>
-              </td>
             </tr>
           <?php endforeach; endif; ?>
         </table></div>

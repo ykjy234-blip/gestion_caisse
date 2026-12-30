@@ -50,10 +50,10 @@ $idUtilisateurCree = 0;
 unset($_SESSION['open_modal']);
 unset($_SESSION['message_succes'], $_SESSION['message_erreur']);
 // Associe chaque action affectant un élément à la modale qui doit rester ouverte en cas d'erreur.
-if (isset($_POST['id_caisse']) && in_array($action, ['modifier_caisse', 'supprimer_caisse', 'desactiver_caisse', 'reactiver_caisse', 'affilier_utilisateur_caisse', 'supprimer_affiliation_caisse'], true)) {
+if (isset($_POST['id_caisse']) && in_array($action, ['modifier_caisse', 'supprimer_caisse', 'desactiver_caisse', 'reactiver_caisse'], true)) {
     $modalErreur = $action === 'reactiver_caisse'
         ? 'detail-caisse-' . (int) $_POST['id_caisse']
-        : 'modal-' . ($action === 'modifier_caisse' || $action === 'supprimer_caisse' || $action === 'desactiver_caisse' ? 'modifier-caisse-' : 'affilier-caisse-') . (int) $_POST['id_caisse'];
+        : 'modal-modifier-caisse-' . (int) $_POST['id_caisse'];
 } elseif ($action === 'mettre_a_jour_affiliations_caissier') {
     $modalErreur = 'modal-affilier-caissier';
 } elseif (isset($_POST['id_categorie']) && in_array($action, ['modifier_categorie', 'supprimer_categorie', 'desactiver_categorie', 'reactiver_categorie'], true)) {
@@ -110,11 +110,21 @@ try {
             break;
 
         case 'modifier_caisse':
+            $idCaisseModifiee = $_POST['id_caisse'] ?? null;
+            $nomCaisseModifiee = $_POST['nom'] ?? null;
+            $idCaissierModifie = $_POST['id_caissier'] ?? null;
+            $idResponsableModifie = $_POST['id_responsable'] ?? null;
+            if (!is_scalar($idCaisseModifiee)
+                || !is_string($nomCaisseModifiee)
+                || !is_scalar($idCaissierModifie)
+                || !is_scalar($idResponsableModifie)) {
+                throw new InvalidArgumentException('Les informations de modification de la caisse sont invalides.');
+            }
             modifierCaisse(
-                $_POST['id_caisse'] ?? 0,
-                $_POST['nom'] ?? '',
-                isset($_POST['affiliations_present']) ? ($_POST['id_caissier'] ?? []) : null,
-                isset($_POST['affiliations_present']) ? ($_POST['id_responsable'] ?? []) : null
+                $idCaisseModifiee,
+                $nomCaisseModifiee,
+                $idCaissierModifie,
+                $idResponsableModifie
             );
             $messageSucces = 'Caisse modifiée avec succès.';
             break;
@@ -132,24 +142,6 @@ try {
         case 'reactiver_caisse':
             reactiverCaisse($_POST['id_caisse'] ?? 0);
             $messageSucces = 'Caisse réactivée avec succès.';
-            break;
-
-        case 'affilier_utilisateur_caisse':
-            ajouterAffiliationCaisse(
-                $_POST['role'] ?? '',
-                $_POST['id_caisse'] ?? 0,
-                $_POST['id_utilisateur'] ?? 0
-            );
-            $messageSucces = 'Utilisateur affilié à la caisse avec succès.';
-            break;
-
-        case 'supprimer_affiliation_caisse':
-            supprimerAffiliationCaisse(
-                $_POST['role'] ?? '',
-                $_POST['id_caisse'] ?? 0,
-                $_POST['id_utilisateur'] ?? 0
-            );
-            $messageSucces = 'Affiliation supprimée avec succès.';
             break;
 
         case 'mettre_a_jour_affiliations_caissier':

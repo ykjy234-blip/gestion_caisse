@@ -24,8 +24,7 @@ function obtenirCaissesCaissier($idCaissier) {
     $req = $connexion->prepare(
         "SELECT c.*
          FROM caisse c
-         INNER JOIN caisse_caissier cc ON cc.id_caisse = c.id_caisse
-         WHERE cc.id_caissier = ?
+         WHERE c.id_caissier = ?
          ORDER BY c.nom ASC"
     );
     $req->execute([(int) $idCaissier]);
@@ -47,15 +46,15 @@ function obtenirOperationsCaissier($idCaissier, $recherche = '', $typeFlux = '',
                         WHEN t.id_operation_entree = o.id_operation THEN 'entree'
                    END AS transfert_direction,
                    t_depense.id_transfert AS transfert_depense_id
-            FROM caisse_caissier cc
-            INNER JOIN operation o ON o.id_caisse = cc.id_caisse
+            FROM caisse c
+            INNER JOIN operation o ON o.id_caisse = c.id_caisse
             LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
             LEFT JOIN transfert_caisse t
               ON t.id_operation_sortie = o.id_operation
               OR t.id_operation_entree = o.id_operation
             LEFT JOIN transfert_caisse t_depense ON t_depense.id_operation_depense = o.id_operation
-            WHERE cc.id_caissier = ?";
+            WHERE c.id_caissier = ?";
     $params = [(int) $idCaissier];
 
     if ($recherche !== '') {
@@ -91,8 +90,9 @@ function obtenirResumeCaissier($idCaissier) {
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
          WHERE EXISTS (
              SELECT 1
-             FROM caisse_caissier cc
-             WHERE cc.id_caisse = o.id_caisse AND cc.id_caissier = ?
+             FROM caisse c_acces
+             WHERE c_acces.id_caisse = o.id_caisse
+               AND c_acces.id_caissier = ?
          )" . conditionEtatGestion('caisse_operation', 'actif')
     );
     $req->execute([(int) $idCaissier]);
@@ -114,8 +114,7 @@ function obtenirCaisseCaissier($idCaissier) {
     $req = $connexion->prepare(
         "SELECT c.*
          FROM caisse c
-         INNER JOIN caisse_caissier cc ON cc.id_caisse = c.id_caisse
-         WHERE cc.id_caissier = ?
+         WHERE c.id_caissier = ?
            " . conditionEtatGestion('c', 'actif') . "
          ORDER BY c.nom ASC"
     );
@@ -158,8 +157,9 @@ function obtenirOperationsCaisseCaissier($idCaissier, $recherche = '', $typeFlux
               ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
             WHERE EXISTS (
                 SELECT 1
-                FROM caisse_caissier cc
-                WHERE cc.id_caisse = o.id_caisse AND cc.id_caissier = ?
+                FROM caisse c_acces
+                WHERE c_acces.id_caisse = o.id_caisse
+                  AND c_acces.id_caissier = ?
             )
             ";
     $params = [(int) $idCaissier];
@@ -244,8 +244,8 @@ function obtenirOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $t
                    COALESCE(CONCAT(auteur_admin.prenom, ' ', auteur_admin.nom),
                             CONCAT(auteur_caissier.prenom, ' ', auteur_caissier.nom),
                             CONCAT(auteur_responsable.prenom, ' ', auteur_responsable.nom)) AS auteur
-            FROM caisse_caissier cc
-            INNER JOIN operation o ON o.id_caisse = cc.id_caisse
+            FROM caisse c
+            INNER JOIN operation o ON o.id_caisse = c.id_caisse
             LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
             LEFT JOIN transfert_caisse t
@@ -261,7 +261,7 @@ function obtenirOperationsCaisseCaissierFiltres($idCaissier, $recherche = '', $t
               ON o.saisi_par_role = 'caissier' AND auteur_caissier.id_caissier = o.saisi_par_id
             LEFT JOIN responsable auteur_responsable
               ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
-            WHERE cc.id_caissier = ?
+            WHERE c.id_caissier = ?
               ";
     $params = [(int) $idCaissier];
     if ($recherche !== '') {
@@ -357,7 +357,7 @@ function obtenirCategoriesCaissier($idCaissier, $caissesActivesUniquement = fals
     $filtreCaisses = $caissesActivesUniquement
         ? " AND EXISTS (
               SELECT 1 FROM caisse caisse_affiliee
-              WHERE caisse_affiliee.id_caisse = cc.id_caisse"
+              WHERE caisse_affiliee.id_caisse = c.id_caisse"
             . conditionEtatGestion('caisse_affiliee', 'actif') . "
           )"
         : '';
@@ -375,9 +375,9 @@ function obtenirCategoriesCaissier($idCaissier, $caissesActivesUniquement = fals
          FROM categorie c
          LEFT JOIN operation o ON o.id_categorie = c.id_categorie
              AND o.id_caisse IN (
-                 SELECT cc.id_caisse
-                 FROM caisse_caissier cc
-                 WHERE cc.id_caissier = ?" . $filtreCaisses . "
+                 SELECT c.id_caisse
+                 FROM caisse c
+                 WHERE c.id_caissier = ?" . $filtreCaisses . "
              )
          WHERE 1 = 1" . conditionEtatGestion('c', 'actif') . "
          GROUP BY c.id_categorie, c.libelle, c.type_flux, c.etat
@@ -409,8 +409,9 @@ function obtenirOperationsCategorieCaissier($idCaissier, $idCategorie) {
          WHERE o.id_categorie = ?
            AND EXISTS (
                SELECT 1
-               FROM caisse_caissier cc
-               WHERE cc.id_caisse = o.id_caisse AND cc.id_caissier = ?
+               FROM caisse c_acces
+               WHERE c_acces.id_caisse = o.id_caisse
+                 AND c_acces.id_caissier = ?
            )
          ORDER BY o.date_heure DESC, o.id_operation DESC"
     );
@@ -428,9 +429,9 @@ function obtenirFluxSeptJoursCaissier($idCaissier) {
          INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = o.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
          WHERE o.id_caisse IN (
-               SELECT cc.id_caisse
-               FROM caisse_caissier cc
-               WHERE cc.id_caissier = ?
+               SELECT c.id_caisse
+               FROM caisse c
+               WHERE c.id_caissier = ?
            )
            AND o.statut_de_validation = 'valider'
            " . conditionEtatGestion('caisse_operation', 'actif') . "

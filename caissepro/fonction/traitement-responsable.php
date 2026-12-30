@@ -71,13 +71,17 @@ try {
         case 'creer_transfert_caisse':
             throw new DomainException('La gestion des transferts est réservée à l’administrateur.');
         case 'valider_operation':
-            // Autorise une opération appartenant au périmètre du responsable connecté.
-            validerOperationResponsable((int) $_SESSION['id'], (int) ($_POST['id_operation'] ?? 0));
+            validerOperationResponsable(
+                (int) $_SESSION['id'],
+                $_POST['id_operation'] ?? 0
+            );
             $_SESSION['message_succes'] = 'Opération validée avec succès.';
             break;
         case 'rejeter_operation':
-            // Rejette une opération appartenant au périmètre du responsable connecté.
-            rejeterOperationResponsable((int) $_SESSION['id'], (int) ($_POST['id_operation'] ?? 0));
+            rejeterOperationResponsable(
+                (int) $_SESSION['id'],
+                $_POST['id_operation'] ?? 0
+            );
             $_SESSION['message_succes'] = 'Opération rejetée avec succès.';
             break;
         case 'modifier_profil':

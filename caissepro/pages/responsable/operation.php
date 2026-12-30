@@ -89,7 +89,7 @@ unset($_SESSION['responsable_operation_form']);
           <td class="op"><?= htmlspecialchars(libelleOperationHistorique($operation)) ?></td>
           <td class="op"><?= htmlspecialchars(categorieOperationHistorique($operation)) ?></td>
           <td class="op"><?= htmlspecialchars($operation['caisse'] ?? '') ?></td>
-          <td class="op"><?= htmlspecialchars($operation['auteur'] ?? '') ?></td>
+          <td class="op"><?= htmlspecialchars(formaterAuteurOperationResponsable($operation)) ?></td>
           <td class="op"><?= htmlspecialchars(formaterDateResponsable($operation['date_heure'], $preferencesResponsable['format_date'], true)) ?></td>
           <td class="op <?= $entree ? 'montant-entree' : 'montant-sortie' ?>"><?= $entree ? '+' : '-' ?> <?= number_format((float) $operation['montant'], 0, ',', '&nbsp;') ?> FCFA</td>
           <td class="op">
@@ -101,16 +101,7 @@ unset($_SESSION['responsable_operation_form']);
             </div>
           </td>
           <td class="op">
-            <?php if ($statut === 'en attente' && !operationHistoriqueLieeATransfert($operation)): ?>
-              <form method="post" action="" class="cellule-actions cellule-actions-icones">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(obtenirCsrfTokenResponsable()) ?>">
-                <input type="hidden" name="id_operation" value="<?= (int) $operation['id_operation'] ?>">
-                <button type="submit" name="action" value="valider_operation" class="btn-enregistrer" aria-label="Valider l’opération" title="Valider"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
-                <button type="submit" name="action" value="rejeter_operation" class="btn-rejeter" aria-label="Rejeter l’opération" title="Rejeter"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-              </form>
-            <?php elseif ($statut === 'en attente'): ?>
-              <small>Traitement réservé à l’administrateur</small>
-            <?php endif; ?>
+            <?php rendreActionsOperationResponsable($operation, (int) $_SESSION['id']); ?>
           </td>
         </tr>
       <?php endforeach; endif; ?>

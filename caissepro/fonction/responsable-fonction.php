@@ -27,14 +27,80 @@ function caissierResponsableActif(array $caissier) {
         && in_array($etat, ['actif', 'active', 'activé', 'activée'], true);
 }
 
+function operationAuteurEstAutoriseResponsable(array $operation, $idResponsable, $idCaissierAffecte) {
+    $idResponsable = (int) $idResponsable;
+    if ($idResponsable <= 0) {
+        return false;
+    }
+
+    $idAuteur = (int) ($operation['saisi_par_id'] ?? 0);
+    if (($operation['saisi_par_role'] ?? '') === 'responsable') {
+        return $idAuteur === $idResponsable;
+    }
+
+    $idCaissierAffecte = (int) $idCaissierAffecte;
+    return ($operation['saisi_par_role'] ?? '') === 'caissier'
+        && $idCaissierAffecte > 0
+        && $idAuteur === $idCaissierAffecte
+        && (int) ($operation['id_caissier'] ?? 0) === $idCaissierAffecte;
+}
+
+function operationEstActionnableResponsable(array $operation, $idResponsable) {
+    $idResponsable = (int) $idResponsable;
+    return $idResponsable > 0
+        && ($operation['statut_de_validation'] ?? '') === 'en attente'
+        && (int) ($operation['id_responsable_caisse'] ?? 0) === $idResponsable
+        && !operationHistoriqueLieeATransfert($operation)
+        && operationAuteurEstAutoriseResponsable(
+            $operation,
+            $idResponsable,
+            $operation['id_caissier_caisse'] ?? 0
+        );
+}
+
+function formaterAuteurOperationResponsable(array $operation) {
+    return trim((string) ($operation['auteur'] ?? ''));
+}
+
+function rendreActionsOperationResponsable(array $operation, $idResponsable) {
+    if (($operation['statut_de_validation'] ?? '') !== 'en attente') {
+        return;
+    }
+    if (operationHistoriqueLieeATransfert($operation)) {
+        echo '<small>Traitement du transfert réservé à l’administrateur.</small>';
+        return;
+    }
+    if (!operationEstActionnableResponsable($operation, $idResponsable)) {
+        echo '<small>Traitement réservé à l’administrateur pour cette opération.</small>';
+        return;
+    }
+
+    $idOperation = (int) ($operation['id_operation'] ?? 0);
+    if ($idOperation <= 0) {
+        return;
+    }
+    $csrfToken = htmlspecialchars(obtenirCsrfTokenResponsable(), ENT_QUOTES, 'UTF-8');
+    ?>
+    <form method="post" action="" class="cellule-actions cellule-actions-icones">
+      <input type="hidden" name="csrf_token" value="<?= $csrfToken ?>">
+      <input type="hidden" name="id_operation" value="<?= $idOperation ?>">
+      <button type="submit" name="action" value="valider_operation" class="btn-enregistrer"
+              aria-label="Valider l'opération" title="Valider"
+              data-confirm="Confirmer la validation de cette opération ?"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
+      <button type="submit" name="action" value="rejeter_operation" class="btn-rejeter"
+              aria-label="Rejeter l'opération" title="Rejeter"
+              data-confirm="Confirmer le rejet de cette opération ?"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+    </form>
+    <?php
+}
+
 // Retourne les caisses placées sous la responsabilité de l'utilisateur connecté.
 function obtenirCaissesResponsable($idResponsable) {
     global $connexion;
     $req = $connexion->prepare(
         "SELECT c.*
          FROM caisse c
-         INNER JOIN caisse_responsable cr ON cr.id_caisse = c.id_caisse
-         WHERE cr.id_responsable = ?
+         WHERE c.id_responsable = ?
          ORDER BY c.nom ASC"
     );
     $req->execute([(int) $idResponsable]);
@@ -47,13 +113,8 @@ function obtenirCaissePersonnelleResponsable($idResponsable) {
     $req = $connexion->prepare(
         "SELECT c.*
          FROM caisse c
-         INNER JOIN caisse_responsable cr ON cr.id_caisse = c.id_caisse
-         WHERE cr.id_responsable = ?
-           AND NOT EXISTS (
-               SELECT 1
-               FROM caisse_caissier cc
-               WHERE cc.id_caisse = c.id_caisse
-           )
+         WHERE c.id_responsable = ?
+           AND c.id_caissier IS NULL
          ORDER BY c.date_creation DESC, c.nom ASC"
     );
     $req->execute([(int) $idResponsable]);
@@ -64,11 +125,9 @@ function obtenirCaissiersResponsable($idResponsable) {
     global $connexion;
     $req = $connexion->prepare(
         "SELECT DISTINCT ca.*, c.id_caisse, c.nom AS caisse, c.reference AS reference_caisse
-         FROM caisse_responsable cr
-         INNER JOIN caisse c ON c.id_caisse = cr.id_caisse
-         INNER JOIN caisse_caissier cc ON cc.id_caisse = c.id_caisse
-         INNER JOIN caissier ca ON ca.id_caissier = cc.id_caissier
-         WHERE cr.id_responsable = ?
+         FROM caisse c
+         INNER JOIN caissier ca ON ca.id_caissier = c.id_caissier
+         WHERE c.id_responsable = ?
          ORDER BY ca.nom ASC, ca.prenom ASC"
     );
     $req->execute([(int) $idResponsable]);
@@ -77,7 +136,8 @@ function obtenirCaissiersResponsable($idResponsable) {
 
 function obtenirOperationsResponsable($idResponsable, $recherche = '', $typeFlux = '', $statut = '') {
     global $connexion;
-    $sql = "SELECT o.*, ca.nom AS caisse,
+    $sql = "SELECT o.*, c.id_responsable AS id_responsable_caisse,
+                   c.id_caissier AS id_caissier_caisse, ca.nom AS caisse,
                    CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
                         ELSE COALESCE(cat.libelle, CASE o.type_flux
                        WHEN 'entree' THEN 'Transfert entrant'
@@ -92,8 +152,8 @@ function obtenirOperationsResponsable($idResponsable, $recherche = '', $typeFlux
                    COALESCE(CONCAT(auteur_admin.prenom, ' ', auteur_admin.nom),
                             CONCAT(auteur_caissier.prenom, ' ', auteur_caissier.nom),
                             CONCAT(auteur_responsable.prenom, ' ', auteur_responsable.nom)) AS auteur
-            FROM caisse_responsable cr
-            INNER JOIN operation o ON o.id_caisse = cr.id_caisse
+            FROM caisse c
+            INNER JOIN operation o ON o.id_caisse = c.id_caisse
             LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
             LEFT JOIN transfert_caisse t
@@ -107,7 +167,7 @@ function obtenirOperationsResponsable($idResponsable, $recherche = '', $typeFlux
               ON o.saisi_par_role = 'caissier' AND auteur_caissier.id_caissier = o.saisi_par_id
             LEFT JOIN responsable auteur_responsable
               ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
-            WHERE cr.id_responsable = ?";
+            WHERE c.id_responsable = ?";
     $params = [(int) $idResponsable];
     if ($recherche !== '') {
         $sql .= " AND (o.reference LIKE ? OR o.motif LIKE ?)";
@@ -136,9 +196,8 @@ function obtenirResumeResponsable($idResponsable) {
             COALESCE(SUM(CASE WHEN COALESCE(o.type_flux, cat.type_flux) = 'sortie' AND o.statut_de_validation = 'valider' THEN o.montant ELSE 0 END), 0) AS sorties,
             ((SELECT COUNT(*)
               FROM operation ord
-              INNER JOIN caisse_responsable crr ON crr.id_caisse = ord.id_caisse
               INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = ord.id_caisse
-              WHERE crr.id_responsable = ?
+              WHERE caisse_operation.id_responsable = ?
                 AND ord.statut_de_validation = 'en attente'
                 " . conditionEtatGestion('caisse_operation', 'actif') . "
                 AND NOT EXISTS (
@@ -150,19 +209,137 @@ function obtenirResumeResponsable($idResponsable) {
              + (SELECT COUNT(*)
                 FROM transfert_caisse tr
                 INNER JOIN operation os ON os.id_operation = tr.id_operation_sortie
-                INNER JOIN caisse_responsable crr ON crr.id_caisse = os.id_caisse
                 INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = os.id_caisse
-                WHERE crr.id_responsable = ?
+                WHERE caisse_operation.id_responsable = ?
                   AND os.statut_de_validation = 'en attente'"
                 . conditionEtatGestion('caisse_operation', 'actif') . ")) AS en_attente
-         FROM caisse_responsable cr
-         INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = cr.id_caisse
-         INNER JOIN operation o ON o.id_caisse = cr.id_caisse
+         FROM caisse caisse_operation
+         INNER JOIN operation o ON o.id_caisse = caisse_operation.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
-         WHERE cr.id_responsable = ?" . conditionEtatGestion('caisse_operation', 'actif')
+         WHERE caisse_operation.id_responsable = ?" . conditionEtatGestion('caisse_operation', 'actif')
     );
     $req->execute([(int) $idResponsable, (int) $idResponsable, (int) $idResponsable]);
-    return $req->fetch(PDO::FETCH_ASSOC) ?: ['entrees' => 0, 'sorties' => 0, 'en_attente' => 0];
+    return $req->fetch(PDO::FETCH_ASSOC) ?: [
+        'entrees' => 0,
+        'sorties' => 0,
+        'en_attente' => 0
+    ];
+}
+
+function traiterOperationResponsable($idResponsable, $idOperation, $statut) {
+    global $connexion;
+
+    $idResponsable = filter_var($idResponsable, FILTER_VALIDATE_INT);
+    $idOperation = filter_var($idOperation, FILTER_VALIDATE_INT);
+    if ($idResponsable === false || $idResponsable <= 0 || $idOperation === false || $idOperation <= 0) {
+        throw new InvalidArgumentException('Identifiant de responsable ou d’opération invalide.');
+    }
+    if (($_SESSION['role'] ?? '') !== 'responsable' || (int) ($_SESSION['id'] ?? 0) !== $idResponsable) {
+        throw new DomainException('Vous n’êtes pas autorisé à traiter cette opération.');
+    }
+    if (!in_array($statut, ['valider', 'rejeter'], true)) {
+        throw new InvalidArgumentException('Action de traitement invalide.');
+    }
+    $connexion->beginTransaction();
+    try {
+        verifierUtilisateurActif('responsable', $idResponsable, true);
+
+        $req = $connexion->prepare(
+            "SELECT o.id_operation, o.id_caisse, o.montant, o.statut_de_validation,
+                    o.saisi_par_role, o.saisi_par_id, o.id_caissier,
+                    COALESCE(o.type_flux, cat.type_flux) AS type_flux
+             FROM operation o
+             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
+             WHERE o.id_operation = ?
+             FOR UPDATE"
+        );
+        $req->execute([$idOperation]);
+        $operation = $req->fetch(PDO::FETCH_ASSOC);
+        if (!$operation) {
+            throw new DomainException('Cette opération est inexistante ou hors de votre périmètre.');
+        }
+
+        $req = $connexion->prepare(
+            "SELECT id_responsable, id_caissier
+             FROM caisse
+             WHERE id_caisse = ?
+             FOR UPDATE"
+        );
+        $req->execute([(int) $operation['id_caisse']]);
+        $caisse = $req->fetch(PDO::FETCH_ASSOC);
+        if (!$caisse || (int) $caisse['id_responsable'] !== $idResponsable) {
+            throw new DomainException('Cette opération est inexistante ou hors de votre périmètre.');
+        }
+
+        $idCaissierAffecte = (int) ($caisse['id_caissier'] ?? 0);
+        if (!operationAuteurEstAutoriseResponsable($operation, $idResponsable, $idCaissierAffecte)) {
+            throw new DomainException('Cette opération n’a pas été saisie par vous ou par un caissier actuellement affecté à cette caisse.');
+        }
+        if ($operation['statut_de_validation'] !== 'en attente') {
+            throw new RuntimeException('Cette opération a déjà été traitée.');
+        }
+
+        $req = $connexion->prepare(
+            "SELECT id_transfert
+             FROM transfert_caisse
+             WHERE id_operation_sortie = ?
+                OR id_operation_entree = ?
+                OR id_operation_depense = ?
+             FOR UPDATE"
+        );
+        $req->execute([$idOperation, $idOperation, $idOperation]);
+        if ($req->fetchColumn() !== false) {
+            throw new DomainException('Les opérations liées à un transfert doivent être traitées avec le transfert par l’administrateur.');
+        }
+
+        if ($statut === 'valider') {
+            if (!in_array($operation['type_flux'], ['entree', 'sortie'], true)) {
+                throw new RuntimeException('Le type de flux de cette opération est invalide.');
+            }
+            if ($operation['type_flux'] === 'sortie'
+                && (float) obtenirSoldeCaisse((int) $operation['id_caisse']) < (int) $operation['montant']) {
+                throw new RuntimeException('Validation impossible : cette opération rendrait le solde de la caisse négatif.');
+            }
+
+            $req = $connexion->prepare(
+                "UPDATE operation
+                 SET statut_de_validation = 'valider', date_validation = NOW(), id_responsable = ?
+                 WHERE id_operation = ? AND id_caisse = ? AND statut_de_validation = 'en attente'"
+            );
+            $req->execute([$idResponsable, $idOperation, (int) $operation['id_caisse']]);
+        } else {
+            $req = $connexion->prepare(
+                "UPDATE operation
+                 SET statut_de_validation = 'rejeter', date_validation = NOW(),
+                     id_responsable = ?
+                 WHERE id_operation = ? AND id_caisse = ? AND statut_de_validation = 'en attente'"
+            );
+            $req->execute([
+                $idResponsable,
+                $idOperation,
+                (int) $operation['id_caisse']
+            ]);
+        }
+        if ($req->rowCount() !== 1) {
+            throw new RuntimeException('Cette opération a déjà été traitée.');
+        }
+
+        $connexion->commit();
+        return true;
+    } catch (Throwable $erreur) {
+        if ($connexion->inTransaction()) {
+            $connexion->rollBack();
+        }
+        throw $erreur;
+    }
+}
+
+function validerOperationResponsable($idResponsable, $idOperation) {
+    return traiterOperationResponsable($idResponsable, $idOperation, 'valider');
+}
+
+function rejeterOperationResponsable($idResponsable, $idOperation) {
+    return traiterOperationResponsable($idResponsable, $idOperation, 'rejeter');
 }
 
 function modifierProfilResponsable($idResponsable, $nom, $prenom, $email) {
@@ -206,122 +383,11 @@ function modifierMotDePasseResponsable($idResponsable, $motDePasseActuel, $nouve
     renouvelerSessionApresChangementMotDePasse();
 }
 
-function responsablePeutTraiterOperation($idResponsable, $idOperation) {
-    global $connexion;
-    $req = $connexion->prepare(
-        "SELECT 1
-         FROM caisse_responsable cr
-         INNER JOIN operation o ON o.id_caisse = cr.id_caisse
-         WHERE cr.id_responsable = ? AND o.id_operation = ?
-         FOR UPDATE"
-    );
-    $req->execute([(int) $idResponsable, (int) $idOperation]);
-    return (bool) $req->fetchColumn();
-}
-
-function validerOperationResponsable($idResponsable, $idOperation) {
-    global $connexion;
-    if (!responsablePeutTraiterOperation($idResponsable, $idOperation)) {
-        throw new RuntimeException('Cette opération n’appartient pas à vos caisses.');
-    }
-
-    $connexion->beginTransaction();
-    try {
-        if (!responsablePeutTraiterOperation($idResponsable, $idOperation)) {
-            throw new RuntimeException('Cette opération n’appartient pas à vos caisses.');
-        }
-
-        $transfert = obtenirTransfertCaisseAssocie($idOperation);
-
-        if ($transfert) {
-            throw new DomainException(
-                'Le traitement des transferts et des opérations associées est réservé à l’administrateur.'
-            );
-        } else {
-            $req = $connexion->prepare(
-                "SELECT o.id_caisse, o.montant, COALESCE(o.type_flux, c.type_flux) AS type_flux
-                 FROM operation o
-                 LEFT JOIN categorie c ON c.id_categorie = o.id_categorie
-                 WHERE o.id_operation = ? AND o.statut_de_validation = 'en attente'
-                 FOR UPDATE"
-            );
-            $req->execute([(int) $idOperation]);
-            $operation = $req->fetch(PDO::FETCH_ASSOC);
-            if (!$operation) {
-                throw new RuntimeException('Opération introuvable ou déjà traitée.');
-            }
-
-            if ($operation['type_flux'] === 'sortie') {
-                $req = $connexion->prepare("SELECT id_caisse FROM caisse WHERE id_caisse = ? FOR UPDATE");
-                $req->execute([(int) $operation['id_caisse']]);
-                if ($req->fetchColumn() === false) {
-                    throw new RuntimeException('La caisse de cette opération n’existe plus.');
-                }
-                if ((float) obtenirSoldeCaisse((int) $operation['id_caisse']) < (int) $operation['montant']) {
-                    throw new RuntimeException('Validation impossible : cette opération rendrait le solde de la caisse négatif.');
-                }
-            }
-
-            $req = $connexion->prepare(
-                "UPDATE operation
-                 SET statut_de_validation = 'valider', date_validation = NOW(), id_responsable = ?
-                 WHERE id_operation = ? AND statut_de_validation = 'en attente'"
-            );
-            $req->execute([(int) $idResponsable, (int) $idOperation]);
-            if ($req->rowCount() !== 1) {
-                throw new RuntimeException('Cette opération a déjà été traitée.');
-            }
-        }
-        $connexion->commit();
-    } catch (Throwable $erreur) {
-        if ($connexion->inTransaction()) {
-            $connexion->rollBack();
-        }
-        throw $erreur;
-    }
-}
-
-function rejeterOperationResponsable($idResponsable, $idOperation) {
-    global $connexion;
-    if (!responsablePeutTraiterOperation($idResponsable, $idOperation)) {
-        throw new RuntimeException('Cette opération n’appartient pas à vos caisses.');
-    }
-
-    $connexion->beginTransaction();
-    try {
-        if (!responsablePeutTraiterOperation($idResponsable, $idOperation)) {
-            throw new RuntimeException('Cette opération n’appartient pas à vos caisses.');
-        }
-
-        $transfert = obtenirTransfertCaisseAssocie($idOperation);
-
-        if ($transfert) {
-            throw new DomainException(
-                'Le traitement des transferts et des opérations associées est réservé à l’administrateur.'
-            );
-        } else {
-            $req = $connexion->prepare(
-                "UPDATE operation
-                 SET statut_de_validation = 'rejeter', date_validation = NOW(), id_responsable = ?
-                 WHERE id_operation = ? AND statut_de_validation = 'en attente'"
-            );
-            $req->execute([(int) $idResponsable, (int) $idOperation]);
-            if ($req->rowCount() !== 1) {
-                throw new RuntimeException('Cette opération a déjà été traitée.');
-            }
-        }
-        $connexion->commit();
-    } catch (Throwable $erreur) {
-        if ($connexion->inTransaction()) {
-            $connexion->rollBack();
-        }
-        throw $erreur;
-    }
-}
-
 function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $typeFlux = '', $idCaisse = '', $idCategorie = '', $statut = '', $idCaissier = '') {
     global $connexion;
-    $sql = "SELECT o.*, ca.nom AS caisse, ca.reference AS reference_caisse,
+    $sql = "SELECT o.*, c.id_responsable AS id_responsable_caisse,
+                   c.id_caissier AS id_caissier_caisse,
+                   ca.nom AS caisse, ca.reference AS reference_caisse,
                    CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
                         ELSE COALESCE(cat.libelle, CASE o.type_flux
                        WHEN 'entree' THEN 'Transfert entrant'
@@ -348,8 +414,8 @@ function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $
                        THEN CONCAT('responsable ', res.prenom, ' ', res.nom)
                      ELSE NULL
                    END AS validateur
-            FROM caisse_responsable cr
-            INNER JOIN operation o ON o.id_caisse = cr.id_caisse
+            FROM caisse c
+            INNER JOIN operation o ON o.id_caisse = c.id_caisse
             LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
             LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
             LEFT JOIN transfert_caisse t
@@ -365,7 +431,7 @@ function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $
               ON o.saisi_par_role = 'caissier' AND auteur_caissier.id_caissier = o.saisi_par_id
             LEFT JOIN responsable auteur_responsable
               ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
-            WHERE cr.id_responsable = ?";
+            WHERE c.id_responsable = ?";
     $params = [(int) $idResponsable];
 
     if ($recherche !== '') {
@@ -391,7 +457,7 @@ function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $
     }
     if ($idCaissier !== '') {
         $sql .= " AND o.id_caisse IN (
-            SELECT cc.id_caisse FROM caisse_caissier cc WHERE cc.id_caissier = ?
+            SELECT c.id_caisse FROM caisse c WHERE c.id_caissier = ?
         )";
         $params[] = (int) $idCaissier;
     }
@@ -404,11 +470,7 @@ function obtenirOperationsResponsableFiltrees($idResponsable, $recherche = '', $
 function obtenirCategoriesResponsable($idResponsable, $filtreEtat = 'tous', $caissesActivesUniquement = false) {
     global $connexion;
     $filtreCaissesActives = $caissesActivesUniquement
-        ? " AND EXISTS (
-              SELECT 1 FROM caisse caisse_associee
-              WHERE caisse_associee.id_caisse = cr.id_caisse"
-            . conditionEtatGestion('caisse_associee', 'actif') . "
-          )"
+        ? conditionEtatGestion('caisse_associee', 'actif')
         : '';
     $req = $connexion->prepare(
         "SELECT c.id_categorie, c.libelle, c.type_flux, c.etat,
@@ -424,9 +486,9 @@ function obtenirCategoriesResponsable($idResponsable, $filtreEtat = 'tous', $cai
          FROM categorie c
          LEFT JOIN operation o ON o.id_categorie = c.id_categorie
              AND o.id_caisse IN (
-                 SELECT cr.id_caisse
-                 FROM caisse_responsable cr
-                 WHERE cr.id_responsable = ?" . $filtreCaissesActives . "
+                 SELECT caisse_associee.id_caisse
+                 FROM caisse caisse_associee
+                 WHERE caisse_associee.id_responsable = ?" . $filtreCaissesActives . "
              )
          WHERE 1 = 1" . conditionEtatGestion('c', $filtreEtat) . "
          GROUP BY c.id_categorie, c.libelle, c.type_flux, c.etat
@@ -452,7 +514,7 @@ function obtenirCategorieResponsableParId($idCategorie, $idResponsable) {
          FROM categorie c
          LEFT JOIN operation o ON o.id_categorie = c.id_categorie
              AND o.id_caisse IN (
-                 SELECT id_caisse FROM caisse_responsable WHERE id_responsable = ?
+                 SELECT id_caisse FROM caisse WHERE id_responsable = ?
              )
          WHERE c.id_categorie = ?
          GROUP BY c.id_categorie, c.libelle, c.type_flux, c.etat"
@@ -536,12 +598,10 @@ function obtenirResumeCaissierResponsable($idResponsable, $idCaissier, $idCaisse
                 COALESCE(SUM(CASE WHEN COALESCE(o.type_flux, cat.type_flux) = 'sortie' AND o.statut_de_validation = 'valider' THEN o.montant ELSE 0 END), 0) AS sorties,
                 COALESCE(SUM(CASE WHEN o.statut_de_validation = 'en attente' THEN 1 ELSE 0 END), 0) AS nombre_attente,
                 COALESCE(SUM(CASE WHEN o.statut_de_validation = 'en attente' THEN o.montant ELSE 0 END), 0) AS montant_attente
-         FROM caisse_responsable cr
-         INNER JOIN caisse c ON c.id_caisse = cr.id_caisse
-         INNER JOIN caisse_caissier cc ON cc.id_caisse = c.id_caisse
+         FROM caisse c
          LEFT JOIN operation o ON o.id_caisse = c.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
-         WHERE cr.id_responsable = ? AND cc.id_caissier = ? AND c.id_caisse = ?
+         WHERE c.id_responsable = ? AND c.id_caissier = ? AND c.id_caisse = ?
          GROUP BY c.id_caisse, c.nom, c.reference"
     );
     $req->execute([(int) $idResponsable, (int) $idCaissier, (int) $idCaisse]);
@@ -553,7 +613,8 @@ function obtenirResumeCaissierResponsable($idResponsable, $idCaissier, $idCaisse
 
 function obtenirOperationsCaissierResponsable($idResponsable, $idCaissier, $idCaisse, $limite = null) {
     global $connexion;
-    $sql = "SELECT o.*, ca.nom AS caisse,
+    $sql = "SELECT o.*, c.id_responsable AS id_responsable_caisse,
+                c.id_caissier AS id_caissier_caisse, ca.nom AS caisse,
                 CASE WHEN t.id_transfert IS NOT NULL THEN 'Transfert'
                      ELSE COALESCE(cat.libelle, CASE o.type_flux
                     WHEN 'entree' THEN 'Transfert entrant'
@@ -568,9 +629,8 @@ function obtenirOperationsCaissierResponsable($idResponsable, $idCaissier, $idCa
                 COALESCE(CONCAT(auteur_admin.prenom, ' ', auteur_admin.nom),
                          CONCAT(auteur_caissier.prenom, ' ', auteur_caissier.nom),
                          CONCAT(auteur_responsable.prenom, ' ', auteur_responsable.nom)) AS auteur
-         FROM caisse_responsable cr
-         INNER JOIN operation o ON o.id_caisse = cr.id_caisse
-         INNER JOIN caisse_caissier cc ON cc.id_caisse = o.id_caisse
+         FROM caisse c
+         INNER JOIN operation o ON o.id_caisse = c.id_caisse
          LEFT JOIN caisse ca ON ca.id_caisse = o.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
          LEFT JOIN transfert_caisse t
@@ -586,7 +646,7 @@ function obtenirOperationsCaissierResponsable($idResponsable, $idCaissier, $idCa
            ON o.saisi_par_role = 'caissier' AND auteur_caissier.id_caissier = o.saisi_par_id
          LEFT JOIN responsable auteur_responsable
            ON o.saisi_par_role = 'responsable' AND auteur_responsable.id_responsable = o.saisi_par_id
-         WHERE cr.id_responsable = ? AND cc.id_caissier = ? AND cc.id_caisse = ?
+         WHERE c.id_responsable = ? AND c.id_caissier = ? AND c.id_caisse = ?
          ORDER BY o.date_heure DESC, o.id_operation DESC
          ";
     if ($limite !== null) {
@@ -606,11 +666,9 @@ function rechercherCaissiersResponsable($idResponsable, $recherche = '', $statut
     global $connexion;
     $sql = "SELECT DISTINCT ca.*, c.id_caisse, c.nom AS caisse, c.reference AS reference_caisse,
                    c.etat AS etat_caisse
-            FROM caisse_responsable cr
-            INNER JOIN caisse c ON c.id_caisse = cr.id_caisse
-            INNER JOIN caisse_caissier cc ON cc.id_caisse = c.id_caisse
-            INNER JOIN caissier ca ON ca.id_caissier = cc.id_caissier
-            WHERE cr.id_responsable = ?";
+            FROM caisse c
+            INNER JOIN caissier ca ON ca.id_caissier = c.id_caissier
+            WHERE c.id_responsable = ?";
     $params = [(int) $idResponsable];
     if ($recherche !== '') {
         $sql .= " AND (ca.nom LIKE ? OR ca.prenom LIKE ? OR ca.email LIKE ? OR c.nom LIKE ? OR c.reference LIKE ?)";
@@ -639,11 +697,10 @@ function obtenirFluxSeptJoursResponsable($idResponsable) {
         "SELECT DATE(o.date_heure) AS jour,
                 SUM(CASE WHEN COALESCE(o.type_flux, cat.type_flux) = 'entree' THEN o.montant ELSE 0 END) AS entrees,
                 SUM(CASE WHEN COALESCE(o.type_flux, cat.type_flux) = 'sortie' THEN o.montant ELSE 0 END) AS sorties
-         FROM caisse_responsable cr
-         INNER JOIN operation o ON o.id_caisse = cr.id_caisse
-         INNER JOIN caisse caisse_operation ON caisse_operation.id_caisse = cr.id_caisse
+         FROM caisse caisse_operation
+         INNER JOIN operation o ON o.id_caisse = caisse_operation.id_caisse
          LEFT JOIN categorie cat ON cat.id_categorie = o.id_categorie
-         WHERE cr.id_responsable = ?
+         WHERE caisse_operation.id_responsable = ?
            AND o.statut_de_validation = 'valider'
            " . conditionEtatGestion('caisse_operation', 'actif') . "
            AND o.date_heure >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
