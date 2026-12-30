@@ -3867,52 +3867,52 @@ td.op {
   white-space: nowrap;
 }
 
-/* Tableau des catégories du responsable : même disposition compacte que l’admin, sans défilement horizontal. */
+/* Tables de catégories Responsable/Admin : disposition compacte commune, sans défilement horizontal. */
 @media screen and (min-width: 769px) {
-  .categories-responsable-layout > .liste-categories {
+  :is(.categories-responsable-layout, .categories-admin-layout) > .liste-categories {
     flex: 0 1 74%;
     width: 74%;
     min-width: 0;
   }
 
-  .categories-responsable-layout > .form-categorie {
+  :is(.categories-responsable-layout, .categories-admin-layout) > .form-categorie {
     flex: 0 1 24%;
     width: 24%;
     min-width: 0;
   }
 
-  .categories-responsable-layout .table-categories th:nth-child(1),
-  .categories-responsable-layout .table-categories td:nth-child(1) { width: 17%; }
-  .categories-responsable-layout .table-categories th:nth-child(2),
-  .categories-responsable-layout .table-categories td:nth-child(2) { width: 14%; }
-  .categories-responsable-layout .table-categories th:nth-child(3),
-  .categories-responsable-layout .table-categories td:nth-child(3) { width: 9%; }
-  .categories-responsable-layout .table-categories th:nth-child(4),
-  .categories-responsable-layout .table-categories td:nth-child(4) { width: 8%; }
-  .categories-responsable-layout .table-categories th:nth-child(5),
-  .categories-responsable-layout .table-categories td:nth-child(5) { width: 10%; }
-  .categories-responsable-layout .table-categories th:nth-child(6),
-  .categories-responsable-layout .table-categories td:nth-child(6) { width: 8%; }
-  .categories-responsable-layout .table-categories th:nth-child(7),
-  .categories-responsable-layout .table-categories td:nth-child(7) { width: 18%; }
-  .categories-responsable-layout .table-categories th:nth-child(8),
-  .categories-responsable-layout .table-categories td:nth-child(8) { width: 16%; }
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories th:nth-child(1),
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(1) { width: 17%; }
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories th:nth-child(2),
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(2) { width: 14%; }
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories th:nth-child(3),
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(3) { width: 9%; }
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories th:nth-child(4),
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(4) { width: 8%; }
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories th:nth-child(5),
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(5) { width: 10%; }
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories th:nth-child(6),
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(6) { width: 8%; }
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories th:nth-child(7),
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(7) { width: 18%; }
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories th:nth-child(8),
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(8) { width: 16%; }
 }
 
-.categories-responsable-layout .table-categories-wrapper-responsable {
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories-wrapper {
   width: 100%;
   min-width: 0;
   overflow-x: visible;
 }
 
-.categories-responsable-layout .table-categories {
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories {
   width: 100%;
   min-width: 0;
   table-layout: fixed;
 }
 
-.categories-responsable-layout .table-categories th,
-.categories-responsable-layout .table-categories td {
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories th,
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories td {
   min-width: 0;
   max-width: 100%;
   padding: 0.55rem 0.3rem;
@@ -3921,23 +3921,23 @@ td.op {
   font-size: 0.85rem;
 }
 
-.categories-responsable-layout .table-categories th {
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories th {
   font-size: 0.72rem;
 }
 
-.categories-responsable-layout .table-categories td.montant-total {
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories td.montant-total {
   padding-right: 0.3rem;
   white-space: normal;
   overflow-wrap: anywhere;
 }
 
-.categories-responsable-layout .table-categories th:last-child,
-.categories-responsable-layout .table-categories td:last-child {
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories th:last-child,
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:last-child {
   padding-left: 0.3rem;
   white-space: normal;
 }
 
-.categories-responsable-layout .table-categories td:last-child .btn-modifier {
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:last-child .btn-modifier {
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -3949,8 +3949,8 @@ td.op {
   font-size: 0.75rem;
 }
 
-.categories-responsable-layout .table-categories td:nth-child(2) .badge,
-.categories-responsable-layout .table-categories td:nth-child(3) .badge {
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(2) .badge,
+:is(.categories-responsable-layout, .categories-admin-layout) .table-categories td:nth-child(3) .badge {
   max-width: 100%;
   padding: 0.25rem;
   white-space: normal;
@@ -3959,32 +3959,32 @@ td.op {
 }
 
 @media screen and (max-width: 768px) {
-  .categories-responsable-layout > .liste-categories,
-  .categories-responsable-layout > .form-categorie {
+  :is(.categories-responsable-layout, .categories-admin-layout) > .liste-categories,
+  :is(.categories-responsable-layout, .categories-admin-layout) > .form-categorie {
     flex: 0 1 100%;
     width: 100%;
     min-width: 0;
   }
 
-  .categories-responsable-layout .table-categories,
-  .categories-responsable-layout .table-categories tbody {
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories,
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories tbody {
     display: block;
     width: 100%;
     min-width: 0;
   }
 
-  .categories-responsable-layout .table-categories tr {
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories tr {
     display: flex;
     width: 100%;
     min-width: 0;
   }
 
-  .categories-responsable-layout .table-categories tr:first-child {
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories tr:first-child {
     display: none;
   }
 
-  .categories-responsable-layout .table-categories th,
-  .categories-responsable-layout .table-categories td {
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories th,
+  :is(.categories-responsable-layout, .categories-admin-layout) .table-categories td {
     width: 100%;
     max-width: 100%;
     min-width: 0;
